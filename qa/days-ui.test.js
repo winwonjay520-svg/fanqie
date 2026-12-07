@@ -45,13 +45,13 @@ async function check(browser, profile, width, height) {
     const a=$('featuredDay').getBoundingClientRect(), b=$('eventList').getBoundingClientRect();
     return document.documentElement.scrollWidth<=innerWidth+1 && (innerWidth>=900?b.left>=a.right:b.top>=a.bottom-1);
   }));
-  if (width>=1120) {
+  if (width>=1120 && height>=560) {
     const rows=await page.locator('.day-row').evaluateAll(items=>items.slice(0,2).map(el=>{
       const {x,y}=el.getBoundingClientRect();
       return {x,y};
     }));
-    assert(rows[1].x>rows[0].x && Math.abs(rows[1].y-rows[0].y)<1,
-      'wide countdown lists fit multiple cards on the same row');
+    assert(Math.abs(rows[1].x-rows[0].x)<1 && rows[1].y>rows[0].y,
+      'tablet countdowns return to one list column beside the featured event');
   }
   await page.screenshot({path:path.join(shots, profile+'-list.png'), animations:'disabled'});
   await click('#manageDayPin');

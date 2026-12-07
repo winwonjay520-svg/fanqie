@@ -182,11 +182,3 @@ body.liquid:not([data-material="eco"]) #dayDetail[data-background="app"] button 
  #dayDetailNumber { font-size: min(26vh,calc(134cqw / var(--day-digits,3))); }
  .day-detail-date { padding-block: .55em; font-size: 15px; }
 }
-@media (min-width:1024px) and (min-height:601px) and (orientation:landscape) {
- #dayDetail .day-detail-stage {
-  width: min(100%,1080px);
-  grid-template-columns: minmax(0,1.6fr) minmax(0,1fr);
-  align-items: center;
-  padding-bottom: 36px;
- }
-}
