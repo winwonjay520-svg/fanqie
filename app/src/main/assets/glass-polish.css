@@ -88,11 +88,6 @@ body.photo-background #todoWorkflow {
         #todoSetup>.heading-row,#todoWorkflow) {
     background: rgba(var(--pane-tint), var(--pane-fill));
   }
-  /* Keep a denser surface under the dock labels when content scrolls below. */
-  body:is(.photo-background,.palette-theme).liquid:not([data-material=eco]) .bottom-nav {
-    background: rgba(var(--pane-tint), max(.47, var(--pane-fill)));
-    box-shadow: inset 0 1px 0 var(--pane-light), 0 4px 18px #071a2f24;
-  }
   #focusScene[data-background=photo][data-liquid=true]:not([data-material=eco]) :is(.scene-glass,.scene-dial) {
     background: rgba(var(--photo-scene-tint,18,28,40), max(.42, var(--pane-fill)));
     border: 1px solid #ffffff51;
@@ -146,18 +141,6 @@ body.liquid:is([data-wallpaper=white],[data-wallpaper=black]):not([data-material
 }
 body.liquid:is([data-wallpaper=white],[data-wallpaper=black]):not([data-material=eco]) :is(#todoFirst,#todoStartSelected,#addTodoButton) svg {
   color: var(--hero-ink);
-}
-body.liquid:is([data-wallpaper=white],[data-wallpaper=black]):not([data-material=eco]) .bottom-nav {
-  background: rgba(var(--dock-tint), .92);
-  border-color: var(--pane-line);
-  box-shadow: inset 0 1px 0 var(--pane-light), 0 6px 23px var(--pane-shadow);
-}
-@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
-  body.liquid:is([data-wallpaper=white],[data-wallpaper=black]):not([data-material=eco]) .bottom-nav {
-    background: rgba(var(--dock-tint), .58);
-    -webkit-backdrop-filter: var(--pane-filter);
-    backdrop-filter: var(--pane-filter);
-  }
 }
 body.liquid:not([data-material=eco]) .todo-free-action {
   padding: 8px 10px;

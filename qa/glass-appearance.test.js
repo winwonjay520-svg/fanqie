@@ -101,6 +101,16 @@ async function checkProfile(browser, name, width, height) {
   await click('#saveSettings');
   await click('#settingsButton');
   assert.equal(await page.locator('#settingNavHaptics').isChecked(), false);
+  await page.locator('#settingFocus').fill('37');
+  await click('#openAppearance');
+  await click('#previewDone');
+  assert.equal(await page.locator('#settingFocus').inputValue(), '37',
+    'returning from appearance preserves the unsaved settings draft');
+  assert.equal(await page.evaluate(() => data.settings.focus), 25,
+    'returning from appearance does not save the timer draft');
+  await click('#openAppearance');
+  await page.evaluate(() => handleBack());
+  assert.equal(await page.locator('#settingFocus').inputValue(), '37');
   await click('#closeSheet');
   assert.deepEqual(errors, []);
   await page.close();

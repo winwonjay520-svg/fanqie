@@ -27,6 +27,14 @@ body.theme-dark {
  border-radius:var(--ui-radius); padding:12px 16px; background:rgba(var(--photo-tint),.85);
 }
 .header-actions button.icon-button, .sheet-heading .icon-button { border-radius:14px; }
+.bottom-nav button svg, .mast-mark svg, .header-actions svg, .sheet-heading .icon-button svg {
+ stroke-width:1.4;
+}
+.bottom-nav button:is([aria-current=page],.nav-preview) svg { stroke-width:1.55; }
+@media (prefers-contrast:more) {
+ .bottom-nav button svg, .bottom-nav button:is([aria-current=page],.nav-preview) svg,
+ .mast-mark svg, .header-actions svg, .sheet-heading .icon-button svg { stroke-width:1.8; }
+}
 #todoHome .todo-heading .eyebrow {
  margin:0 0 6px; font-size:12px; letter-spacing:.04em; color:var(--sub);
 }

@@ -36,7 +36,17 @@ let count=0;function ok(value,label){assert(value,label);count++;console.log('PA
   ok(await page.evaluate(()=>$('todoKeepTimer').hidden&&$('todoStartSelected').textContent.includes('保存当前')),name+': replacing a countdown requires explicit save-and-start');
   await page.locator('#todoSetupBack').click();
   ok(await page.evaluate(b=>data.timer.mode==='down'&&data.timer.status==='running'&&data._revision===b.revision&&__nativeCalls.length===b.calls,before),name+': cancelling the free-focus draft leaves the old timer unchanged');
-  await page.evaluate(()=>{__qaSeedTimer({});refresh();});await page.locator('#addTodoButton').click();
+  await page.evaluate(()=>{
+    command('taskSave',{value:{title:'下一项任务',done:false,estimate:1,priority:2,duration:1500,timerMode:'focus'}});
+    navigate('workspace');
+  });
+  const callCount=await page.evaluate(()=>__nativeCalls.length);
+  await page.locator('[data-task-start]').first().click();
+  ok(await page.evaluate(count=>todoView==='setup'&&data.timer.label==='原计划'&&__nativeCalls.length===count,callCount),
+    name+': choosing a plan opens timer setup without switching the running timer');
+  await page.locator('#todoSetupBack').click();
+  ok(await page.evaluate(()=>page==='workspace'&&data.timer.status==='running'),name+': returning from timer setup reopens the plan');
+  await page.evaluate(()=>{__qaSeedTimer({});refresh();navigate('focus');});await page.locator('#addTodoButton').click();
   ok(await page.locator('[data-todo-mode]').count()===3&&await page.locator('#todoCustom').count()===1,name+': ordinary todos retain all three timer modes');
   await page.evaluate(()=>{setTodoView('list');navigate('events');editEvent();});
   await page.locator('#eventTitle').fill('结婚周年');await page.locator('#eventCategory').selectOption('重要纪念');

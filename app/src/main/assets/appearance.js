@@ -1,5 +1,5 @@
 'use strict';
-paths.image='M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM3 17l6-6 5 5 3-3 4 4M16 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4';
+paths.image='M7.25 4h9.5a3.5 3.5 0 0 1 3.5 3.5v9a3.5 3.5 0 0 1-3.5 3.5h-9.5a3.5 3.5 0 0 1-3.5-3.5v-9a3.5 3.5 0 0 1 3.5-3.5ZM4.1 16.8l4.65-4.7a1.1 1.1 0 0 1 1.55 0l7.35 7.45M15.8 7.55a1.45 1.45 0 1 0 0 2.9 1.45 1.45 0 0 0 0-2.9Z';
 const wallpapers={
  white:{name:'纯白',image:'linear-gradient(#fff,#fff)',tone:'light'},
  black:{name:'纯黑',image:'linear-gradient(#000,#000)',tone:'dark'},
@@ -8,7 +8,7 @@ const wallpapers={
  sunset:{name:'落日',image:'radial-gradient(ellipse at 72% 40%,#f2c37dee,transparent 38%),radial-gradient(ellipse at 15% 80%,#633e70ee,transparent 60%),linear-gradient(140deg,#d58889,#a26785 55%,#473859)',tone:'dark'},
  night:{name:'星夜',image:'radial-gradient(ellipse at 95% 7%,#799ea3aa,transparent 50%),radial-gradient(ellipse at 10% 65%,#62519188,transparent 60%),linear-gradient(150deg,#182333,#233a4c 65%,#101d2b)',tone:'dark'}
 };
-let appearanceKey='',appearanceOpen=false,wallpaperBusy=false,appearanceWriteTimer,appearanceDraft;
+let appearanceKey='',appearanceOpen=false,wallpaperBusy=false,appearanceWriteTimer,appearanceDraft,returnFromAppearance;
 function applyAppearance(value){
  if(appearanceDraft){value={...value,...appearanceDraft};if(data)data.appearance=value;}
  const a=value||{preset:'white',tone:'light',blur:0,dim:28,glass:64,liquid:true,position:50};
@@ -70,7 +70,8 @@ function flushAppearance(){
  if(!data?.appearance||!appearanceDraft)return;
  const patch=appearanceDraft;appearanceDraft=undefined;updateAppearance(patch);
 }
-function appearance(){
+function appearance(onClose){
+ if(typeof onClose==='function')returnFromAppearance=onClose;
  flushAppearance();appearanceOpen=true;const a=data.appearance;
  const currentSection=$('appearanceMaterial') && !$('appearanceMaterial').hidden?'material':'background';
  const presetButtons=Object.entries(wallpapers).filter(([id])=>!['white','black'].includes(id)).map(([id,preset])=>
@@ -138,7 +139,16 @@ function wallpaperLoading(){wallpaperBusy=true;if($('choosePhoto')){$('choosePho
 function wallpaperPicked(success,error){wallpaperBusy=false;refresh();if(appearanceOpen&&!$('sheetOverlay').hidden)appearance();if(error)toast(error);else if(success)toast('图片背景已保存，可以调整玻璃效果');}
 const originalSheet=sheet,originalCloseSheet=closeSheet;
 sheet=function(title,body){$('sheetOverlay').classList.remove('appearance-overlay');originalSheet(title,body);};
-closeSheet=function(){if(appearanceOpen)flushAppearance();appearanceOpen=false;if($('appearanceMaterial'))$('appearanceMaterial').hidden=true;$('sheetOverlay').classList.remove('appearance-overlay');originalCloseSheet();};
+closeSheet=function(){
+ const onClose=appearanceOpen?returnFromAppearance:undefined;
+ returnFromAppearance=undefined;
+ if(appearanceOpen)flushAppearance();
+ appearanceOpen=false;
+ if($('appearanceMaterial'))$('appearanceMaterial').hidden=true;
+ $('sheetOverlay').classList.remove('appearance-overlay');
+ originalCloseSheet();
+ onClose?.();
+};
 // Keep callback lookups dynamic so all routes also flush an unfinished slider edit.
 $('closeSheet').onclick=()=>closeSheet();
 $('appearanceButton').innerHTML=icon('image');$('appearanceButton').onclick=appearance;

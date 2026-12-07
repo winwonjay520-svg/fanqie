@@ -45,6 +45,14 @@ async function check(browser, profile, width, height) {
     const a=$('featuredDay').getBoundingClientRect(), b=$('eventList').getBoundingClientRect();
     return document.documentElement.scrollWidth<=innerWidth+1 && (innerWidth>=900?b.left>=a.right:b.top>=a.bottom-1);
   }));
+  if (width>=1120) {
+    const rows=await page.locator('.day-row').evaluateAll(items=>items.slice(0,2).map(el=>{
+      const {x,y}=el.getBoundingClientRect();
+      return {x,y};
+    }));
+    assert(rows[1].x>rows[0].x && Math.abs(rows[1].y-rows[0].y)<1,
+      'wide countdown lists fit multiple cards on the same row');
+  }
   await page.screenshot({path:path.join(shots, profile+'-list.png'), animations:'disabled'});
   await click('#manageDayPin');
   assert.equal(await page.locator('#pinChoice').inputValue(), 'annual');

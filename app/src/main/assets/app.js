@@ -1,15 +1,33 @@
 'use strict';
 const $ = id => document.getElementById(id);
+// Each glyph starts with its stationary outline, followed by the moving details.
+const navigationGlyphs = {
+ timer: [
+  'M9.7 2.5h4.6M12 2.5v3.75M12 6.25a7.75 7.75 0 1 0 0 15.5 7.75 7.75 0 0 0 0-15.5Z',
+  'M12 14l3.15-3.75'
+ ],
+ check: [
+  'M15.25 4.25H8a3.75 3.75 0 0 0-3.75 3.75v8A3.75 3.75 0 0 0 8 19.75h8A3.75 3.75 0 0 0 19.75 16v-3.75',
+  'm8.25 11.9 3.05 3.1 8.6-9.1'
+ ],
+ calendar: [
+  'M7.75 5.5h8.5A3.5 3.5 0 0 1 19.75 9v8.25a3.5 3.5 0 0 1-3.5 3.5h-8.5a3.5 3.5 0 0 1-3.5-3.5V9a3.5 3.5 0 0 1 3.5-3.5ZM8.5 3v4.25M15.5 3v4.25M4.5 10.5h15',
+  'M8 14h2.2m2.7 0h2.2m-7.1 3h2.2'
+ ],
+ chart: [
+  'M4.25 20h15.5',
+  'M6.5 16.5v-5', 'M12 16.5v-12', 'M17.5 16.5v-8.25'
+ ]
+};
 const paths = {
  spark:'M12 2l2.3 7.7L22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3Z',
- settings:'M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1Zm3 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
+ settings:'M3 7.5h2.75m5.5 0H21M3 16.5h9.75m5.5 0H21M11.25 7.5a2.75 2.75 0 1 1-5.5 0 2.75 2.75 0 0 1 5.5 0ZM18.25 16.5a2.75 2.75 0 1 1-5.5 0 2.75 2.75 0 0 1 5.5 0Z',
  chevron:'m9 5 7 7-7 7',play:'m9 5 10 7-10 7Z',pause:'M8 5v14M16 5v14',stop:'M6 6h12v12H6Z',
  reset:'M4 10a8 8 0 1 1 1 7M4 4v6h6',sliders:'M5 3v7m0 4v7M12 3v12m0 4v2M19 3v2m0 4v12M2 10h6m1 5h6m1-10h6',
  leaf:'M20 3C8 1 1 8 5 16s17 4 15-13ZM5 20 16 9',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18m0 4v5l4 2',
  tomato:'M12 7c-7-4-12 7-6 12 4 4 8 4 12 0 6-5 1-16-6-12Zm0 0 3-4m-3 4-3-3m3 3V2',
- timer:'M9 2h6M12 6a8 8 0 1 0 0 16 8 8 0 0 0 0-16m0 4v4l3 2M18 5l2 2',
- calendar:'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm2-3v6m10-6v6M3 11h18M8 15h2m4 0h2m-8 3h2',
- chart:'M4 3v17h17M8 15v-4m5 4V7m5 8v-6',plus:'M12 5v14M5 12h14',close:'m6 6 12 12M6 18 18 6',check:'m5 12 4 4L19 6'
+ timer:navigationGlyphs.timer.join(' '),calendar:navigationGlyphs.calendar.join(' '),
+ chart:navigationGlyphs.chart.join(' '),plus:'M12 5.5v13M5.5 12h13',close:'m6 6 12 12M6 18 18 6',check:'m5 12 4 4L19 6'
 };
 function icon(name){return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]||paths.spark}"/></svg>`;}
 function icons(root=document){root.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));}
@@ -133,10 +151,18 @@ function renderStats(){
 }
 function settings(){
  const s=data.settings;
- sheet('调整自己的节奏',`<p class="sheet-description">时间由你定义，专注由此发生。</p><div class="field-row"><div><label class="form-label" for="settingFocus">番茄 · 分钟</label><input class="field" id="settingFocus" type="number" value="${s.focus}" min="1" max="1440"></div><div><label class="form-label" for="settingGoal">日目标 · 分钟</label><input class="field" id="settingGoal" type="number" value="${s.goal}" min="1" max="1440"></div></div><div class="field-row"><div><label class="form-label" for="settingShort">短休息 · 分钟</label><input class="field" id="settingShort" type="number" value="${s.short}" min="1" max="1440"></div><div><label class="form-label" for="settingLong">长休息 · 分钟</label><input class="field" id="settingLong" type="number" value="${s.long}" min="1" max="1440"></div></div><label class="settings-row"><span><b>完成提示音</b><small>通知声音与振动跟随系统通知设置</small></span><input class="switch" id="settingSound" type="checkbox" ${s.sound?'checked':''}></label><label class="settings-row"><span><b>导航触感</b><small>切换栏目时轻振，跟随系统触感设置</small></span><input class="switch" id="settingNavHaptics" type="checkbox" ${s.navigationHaptics!==false?'checked':''}></label><label class="settings-row"><span><b>专注时保持亮屏</b><small>仅在应用前台计时期间生效</small></span><input class="switch" id="settingAwake" type="checkbox" ${s.keepAwake?'checked':''}></label><p class="error-text" id="formError"></p><button class="primary" id="saveSettings">保存设置</button><button class="text-button" id="startRest">${icon('leaf')} 开始一段休息</button><button class="text-button" id="openAppearance">背景与液态玻璃</button><button class="text-button" id="exportData">导出本地数据备份</button><p class="sheet-footer">番茄 2.9.4<br>离线使用，无广告，无需账号<br>统计按专注结束日期归档，休息不计入统计<br>卸载会清除本地数据，请提前导出备份</p>`);
+ sheet('调整自己的节奏',`<p class="sheet-description">时间由你定义，专注由此发生。</p><div class="field-row"><div><label class="form-label" for="settingFocus">番茄 · 分钟</label><input class="field" id="settingFocus" type="number" value="${s.focus}" min="1" max="1440"></div><div><label class="form-label" for="settingGoal">日目标 · 分钟</label><input class="field" id="settingGoal" type="number" value="${s.goal}" min="1" max="1440"></div></div><div class="field-row"><div><label class="form-label" for="settingShort">短休息 · 分钟</label><input class="field" id="settingShort" type="number" value="${s.short}" min="1" max="1440"></div><div><label class="form-label" for="settingLong">长休息 · 分钟</label><input class="field" id="settingLong" type="number" value="${s.long}" min="1" max="1440"></div></div><label class="settings-row"><span><b>完成提示音</b><small>通知声音与振动跟随系统通知设置</small></span><input class="switch" id="settingSound" type="checkbox" ${s.sound?'checked':''}></label><label class="settings-row"><span><b>导航触感</b><small>切换栏目时轻振，跟随系统触感设置</small></span><input class="switch" id="settingNavHaptics" type="checkbox" ${s.navigationHaptics!==false?'checked':''}></label><label class="settings-row"><span><b>专注时保持亮屏</b><small>仅在应用前台计时期间生效</small></span><input class="switch" id="settingAwake" type="checkbox" ${s.keepAwake?'checked':''}></label><p class="error-text" id="formError"></p><button class="primary" id="saveSettings">保存设置</button><button class="text-button" id="startRest">${icon('leaf')} 开始一段休息</button><button class="text-button" id="openAppearance">背景与液态玻璃</button><button class="text-button" id="exportData">导出本地数据备份</button><p class="sheet-footer">番茄 2.9.11<br>离线使用，无广告，无需账号<br>统计按专注结束日期归档，休息不计入统计<br>卸载会清除本地数据，请提前导出备份</p>`);
  $('saveSettings').onclick=()=>{const value={focus:Number($('settingFocus').value),goal:Number($('settingGoal').value),short:Number($('settingShort').value),long:Number($('settingLong').value),sound:$('settingSound').checked,navigationHaptics:$('settingNavHaptics').checked,keepAwake:$('settingAwake').checked};if(['focus','goal','short','long'].some(k=>!Number.isInteger(value[k])||value[k]<1||value[k]>1440)){$('formError').textContent='请输入 1–1440 之间的整数分钟';return;}const old=s.focus;if(command('settings',{value})){if(!active()&&data.timer.mode==='focus'&&data.timer.duration===old*60)configure('focus',value.focus*60);closeSheet();toast('节奏已更新');}};
  $('startRest').onclick=()=>{if(active()){toast('请先结束当前计时');return;}closeSheet();configure('break',data.settings.short*60);navigate('focus');};
- $('openAppearance').onclick=()=>appearance();
+ $('openAppearance').onclick=()=>{
+  const draft=[...$('sheetBody').querySelectorAll('input[id^="setting"]')]
+   .map(({id,value,checked})=>({id,value,checked}));
+  appearance(()=>{
+   settings();
+   for(const {id,value,checked} of draft)Object.assign($(id),{value,checked});
+   $('openAppearance').focus({preventScroll:true});
+  });
+ };
  $('exportData').onclick=()=>Native.exportData();
 }
 function showCompletion(){

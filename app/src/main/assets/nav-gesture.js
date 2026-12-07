@@ -4,17 +4,11 @@
  const capsule = nav.querySelector('.nav-capsule');
  const items = Array.from(nav.querySelectorAll('button[data-page]'));
  const glyphs = items.map(item => item.querySelector('[data-icon]'));
- // Keep each silhouette steady while the part that identifies it moves.
- const details = {
-  timer: ['M9 2h6M12 6a8 8 0 1 0 0 16 8 8 0 0 0 0-16M18 5l2 2', 'M12 10v4l3 2'],
-  check: ['', 'M5 12l4 4L19 6'],
-  calendar: ['M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 2v6M17 2v6M3 11h18', 'M8 15h2m4 0h2m-8 3h2'],
-  chart: ['M4 3v17h17', 'M8 16v-5', 'M13 16V7', 'M18 16V9']
- };
+ const labels = items.map(item => item.querySelector('span:last-child'));
  glyphs.forEach(glyph => {
-  const [outline,...strokes] = details[glyph.dataset.icon];
+  const [outline,...strokes] = navigationGlyphs[glyph.dataset.icon];
   const svg = glyph.querySelector('svg');
-  svg.innerHTML = (outline ? '<path d="'+outline+'"/>' : '') +
+  svg.innerHTML = '<path d="'+outline+'"/>' +
    strokes.map(d=>'<path class="nav-stroke" pathLength="1" d="'+d+'"/>').join('');
  });
  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -24,6 +18,13 @@
  let rebound = null;
  let glyphBounce = null;
  let strokesInMotion = [];
+
+ // Underdamped response from displacement 1 with zero initial velocity.
+ function spring(time, decay, frequency) {
+  const phase = frequency*time;
+  return Math.exp(-decay*time)*(Math.cos(phase)+(decay/frequency)*Math.sin(phase));
+ }
+ const releaseResponse = t => spring(t,4.9,16.5);
 
  function stopStrokes() {
   strokesInMotion.forEach(animation=>animation.cancel());
@@ -48,25 +49,26 @@
   });
  }
 
- function liftIcons(position, vertical) {
+ function liftIcons(position, vertical, amount) {
   glyphs.forEach((glyph,index) => {
    const offset = position-index;
    const proximity = Math.max(0,1-Math.abs(offset));
-   const lift = proximity*proximity*(3-2*proximity);
+   const lift = proximity*proximity*(3-2*proximity)*amount;
    const follow = 5*lift*offset;
    const x = vertical ? 3*lift : follow;
    const y = vertical ? follow : -3*lift;
-   glyph.style.transform = 'translate('+x+'px,'+y+'px) scale('+(1+.2*lift)+')';
+   glyph.style.transform = 'translate('+x+'px,'+y+'px) scale('+(1+.36*lift)+')';
+   labels[index].style.transform = 'scale('+(1+.14*lift)+')';
   });
  }
- function bounceIcon(item,vertical) {
+ function bounceIcon(item,vertical,amount=0.2) {
   glyphBounce?.cancel();
   if (!elasticEnabled()) return;
   const glyph = glyphs[items.indexOf(item)];
   if (!glyph?.animate) return;
   glyphBounce = glyph.animate(liquidSpringFrames(k=>({
-   transform:'translate('+(vertical?3*k:0)+'px,'+(vertical?0:-3*k)+'px) scale('+(1+.2*k)+')'
-  })),{duration:400});
+   transform:'translate('+(vertical?3*k:0)+'px,'+(vertical?0:-3*k)+'px) scale('+(1+amount*k)+')'
+  }),releaseResponse),{duration:560});
  }
 
  function elasticEnabled() {
@@ -75,13 +77,14 @@
  function stopRebound() {
   rebound?.cancel();
   rebound = null;
-  nav.classList.remove('nav-releasing');
+  nav.classList.remove('nav-releasing','nav-lowering');
  }
- function settle(shape, duration) {
+ function settle(shape, duration, loweredFromHold=false) {
   stopRebound();
   if (!elasticEnabled() || !capsule.animate) return;
   nav.classList.add('nav-releasing');
-  const animation = capsule.animate(liquidSpringFrames(shape), {duration,easing:'linear'});
+  if (loweredFromHold) nav.classList.add('nav-lowering');
+  const animation = capsule.animate(liquidSpringFrames(shape,releaseResponse), {duration,easing:'linear'});
   rebound = animation;
   animation.onfinish = () => { if (rebound === animation) stopRebound(); };
  }
@@ -95,7 +98,7 @@
   if (withFeedback && item.dataset.page !== page) tick();
   navigate(item.dataset.page);
   if (withFeedback && 'scale' in capsule.style) {
-   settle(k => ({scale:(1+.085*k)+' '+(1-.13*k)}),460);
+   settle(k => ({scale:(1+.095*k)+' '+(1-.14*k)}),540);
    bounceIcon(item,getComputedStyle(nav).flexDirection === 'column');
   }
  }
@@ -105,12 +108,15 @@
   gesture = null;
   cancelAnimationFrame(frame);
   frame = 0;
-  nav.classList.remove('nav-tracking');
+  clearTimeout(old?.holdTimer);
+  nav.classList.remove('nav-tracking','nav-lifted');
   capsule.style.removeProperty('--nav-drag-index');
   capsule.style.removeProperty('--lens-stretch');
   capsule.style.removeProperty('--lens-compress');
   glyphs.forEach(glyph=>glyph.style.removeProperty('transform'));
+  labels.forEach(label=>label.style.removeProperty('transform'));
   if (old) {
+   old.bendRim?.(0);
    items[old.target].classList.remove('nav-preview');
    if (nav.hasPointerCapture(old.id)) nav.releasePointerCapture(old.id);
   }
@@ -142,25 +148,88 @@
    origin: center(first), step: (center(last) - center(first)) / (items.length - 1),
    x: event.clientX, y: event.clientY, dragging: false,
    lastPoint: vertical ? event.clientY : event.clientX, lastTime: event.timeStamp,
-   elastic: elasticEnabled(),
+   elastic: elasticEnabled(), position: items.indexOf(pressedItem),
+   drawnPosition: items.indexOf(pressedItem), tailPosition: items.indexOf(pressedItem),
+   tailVelocity: 0, lastFrame: 0, velocity: 0,
+   liftStart: null, amount: 0, along: 1, across: 1, squeeze: 0,
    target: items.findIndex(item => item.classList.contains('selected'))
   };
+  if (gesture.elastic) {
+   const g = gesture;
+   g.holdTimer = setTimeout(() => {
+    if (gesture !== g) return;
+    preview(g, g.position);
+    lift(g);
+   }, 180);
+  }
  });
 
- function track(event) {
-  const g = gesture;
-  const point = g.vertical ? event.clientY : event.clientX;
-  const position = Math.max(0, Math.min(items.length - 1, (point - g.origin) / g.step));
-  const next = Math.round(position);
-  if (g.elastic && g.lastPoint !== point) {
-   const distance = point - g.lastPoint;
-   const speed = Math.abs(distance) / Math.max(8, event.timeStamp - g.lastTime);
-   const travel = Math.abs(point-(g.vertical?g.y:g.x)) / Math.max(1,g.step);
-   g.stretch = .035 + .14*(1-Math.exp(-travel)) + .075*Math.min(1,speed/2);
-   g.lastPoint = point;
-   g.lastTime = event.timeStamp;
+ // One end follows the finger. The far end carries its own momentum when
+ // the finger stops or reverses, stretching the same optical surface.
+ function updateTail(g, dt) {
+  const limit = Math.min(.42,34/g.step);
+  let offset = Math.max(-limit,Math.min(limit,g.tailPosition-g.position));
+  for (let left=dt; left>0; left-=8) {
+   const seconds = Math.min(8,left)/1000;
+   g.tailVelocity -= (780*offset + 24*g.tailVelocity)*seconds;
+   offset += g.tailVelocity*seconds;
+   if (Math.abs(offset)>limit) {
+    offset = Math.sign(offset)*limit;
+    g.tailVelocity = 0;
+   }
   }
+  if (Math.abs(offset)*g.step < .08 && Math.abs(g.tailVelocity)*g.step < 2) {
+   offset = 0;
+   g.tailVelocity = 0;
+  }
+  g.tailPosition = g.position+offset;
+  return offset;
+ }
+
+ function renderLens(now) {
+  frame = 0;
+  const g = gesture;
+  if (!g) return;
+  if (g.liftStart === null) {
+   capsule.style.setProperty('--nav-drag-index', g.position);
+   return;
+  }
+  // A motionless hold stops requesting frames. On the next move, advance
+  // from the new input instead of counting all the time spent at rest.
+  const dt = Math.min(32,Math.max(0,now-(g.lastFrame || now-16)));
+  g.lastFrame = now;
+  const held = Math.max(0,now-g.liftStart);
+  g.amount = held < 650 ? 1-spring(held/1000,9.5,22) : 1;
+  const trailing = updateTail(g,dt);
+  g.drawnPosition = g.position + trailing/2;
+  const lengthGrowth = g.vertical ? .44 : .32;
+  const widthGrowth = g.vertical ? .17 : .47;
+  g.along = 1 + lengthGrowth*g.amount + Math.abs(trailing);
+  // Thickness responds a little later than length, then fills back out.
+  g.squeeze += (Math.abs(trailing)-g.squeeze)*(1-Math.exp(-dt/55));
+  if (!trailing && g.squeeze<.001) g.squeeze=0;
+  const taper = g.vertical ? .32 : .61;
+  g.across = (1+widthGrowth*g.amount)/(1+taper*g.squeeze);
+  g.bendRim?.(g.squeeze);
+  capsule.style.setProperty('--nav-drag-index', g.drawnPosition);
+  capsule.style.setProperty('--lens-stretch', g.along);
+  capsule.style.setProperty('--lens-compress', g.across);
+  liftIcons(g.drawnPosition, g.vertical, g.amount);
+  if (held < 650 || trailing || g.tailVelocity || g.squeeze) frame = requestAnimationFrame(renderLens);
+ }
+
+ function lift(g) {
+  if (g.liftStart !== null || !g.elastic) return;
+  clearTimeout(g.holdTimer);
+  g.bendRim = window.prepareNavOptics?.(capsule);
+  g.liftStart = performance.now();
+  nav.classList.add('nav-lifted');
+  if (!frame) frame = requestAnimationFrame(renderLens);
+ }
+
+ function preview(g, position) {
   g.position = position;
+  const next = Math.round(position);
   if (next !== g.target) {
    items[g.target].classList.remove('nav-preview');
    g.target = next;
@@ -168,15 +237,21 @@
    tick();
   }
   items[next].classList.add('nav-preview');
-  if (!frame) frame = requestAnimationFrame(() => {
-   frame = 0;
-   capsule.style.setProperty('--nav-drag-index', g.position);
-   if (g.stretch) {
-    capsule.style.setProperty('--lens-stretch', 1 + g.stretch);
-    capsule.style.setProperty('--lens-compress', 1 - g.stretch * .55);
-    liftIcons(g.position,g.vertical);
-   }
-  });
+ }
+
+ function track(event) {
+  const g = gesture;
+  const point = g.vertical ? event.clientY : event.clientX;
+  const position = Math.max(0, Math.min(items.length - 1, (point - g.origin) / g.step));
+  if (g.elastic && g.lastPoint !== point) {
+   const distance = point - g.lastPoint;
+   const interval = Math.max(8,event.timeStamp-g.lastTime);
+   g.velocity = Math.max(-2.5,Math.min(2.5,distance/interval));
+   g.lastPoint = point;
+   g.lastTime = event.timeStamp;
+  }
+  preview(g, position);
+  if (!frame) frame = requestAnimationFrame(renderLens);
  }
 
  nav.addEventListener('pointermove', event => {
@@ -189,6 +264,7 @@
    g.dragging = true;
    nav.setPointerCapture(g.id);
    nav.classList.add('nav-tracking');
+   lift(g);
   }
   track(event);
  });
@@ -202,21 +278,25 @@
   const g = gesture;
   if (!g || event.pointerId !== g.id) return;
   if (!inside(event, g.bounds)) { cancel(); return; }
-  if (g.dragging) {
+  if (g.dragging || g.liftStart !== null) {
    suppressClick = true;
-   track(event);
+   if (g.dragging) track(event);
    const item = items[g.target];
    clearGesture();
    if (item.dataset.page !== page) select(item, false);
    if (g.elastic) {
-    bounceIcon(item,g.vertical);
-    const stretch=g.stretch||.045;
-    settle(k=>{
-     const pos=(g.target+(g.position-g.target)*k)*100+'%';
-     const along=1+stretch*k, across=1-.62*stretch*k;
+    bounceIcon(item,g.vertical,.36*g.amount);
+    const speed = g.velocity*Math.exp(-Math.max(0,event.timeStamp-g.lastTime)/95);
+    const carry = Math.max(-.16,Math.min(.16,speed*40/g.step));
+    settle((k,t)=>{
+     const drift = t === 1 ? 0 : carry*Math.exp(-4.9*t)*Math.sin(16.5*t);
+     const center = g.target + (g.drawnPosition-g.target)*k + drift;
+     const pos = Math.max(-.12,Math.min(items.length-1+.12,center))*100+'%';
+     const thickness = t === 1 ? 0 : spring(t,5.5,13.8);
+     const along=1+(g.along-1)*k, across=1+(g.across-1)*thickness;
      return {transform:g.vertical ? 'translate3d(0,'+pos+',0) scale('+across+','+along+')'
        : 'translate3d('+pos+',0,0) scale('+along+','+across+')'};
-    },465+stretch*450);
+    },665,true);
    }
   } else {
    clearGesture();
@@ -227,6 +307,9 @@
    }
   }
  }, true);
+ nav.addEventListener('contextmenu', event => {
+  if (gesture && event.target.closest('button[data-page]')) event.preventDefault();
+ });
  reducedMotion.addEventListener?.('change',event=>{
   if(event.matches){stopStrokes();stopRebound();glyphBounce?.cancel();cancel();}
  });

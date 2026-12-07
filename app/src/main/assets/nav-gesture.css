@@ -4,39 +4,89 @@
  -webkit-user-select: none;
  user-select: none;
 }
+/* Frost the pixels behind the rail on a separate layer. The moving lens above
+   it can then sample the composited page, including the tab artwork. */
+body.liquid[data-wallpaper]:not([data-material=eco]) .bottom-nav {
+ --dock-neutral: 255,255,255;
+ --dock-cover: calc(.06 + .18 * var(--glass-alpha, .6));
+ background: transparent;
+ -webkit-backdrop-filter: none;
+ backdrop-filter: none;
+ border-color: var(--pane-line);
+ box-shadow: inset 0 1px 0 var(--pane-light), 0 5px 18px #00000013;
+}
+body.liquid.theme-dark[data-wallpaper]:not([data-material=eco]) .bottom-nav { --dock-neutral: 0,0,0; }
+body.liquid.photo-background[data-legibility=true]:not([data-material=eco]) .bottom-nav {
+ --dock-cover: calc(.17 + .25 * var(--glass-alpha, .6));
+}
+body.liquid[data-wallpaper]:not([data-material=eco]) .bottom-nav::after {
+ content: "";
+ position: absolute;
+ inset: 0;
+ z-index: -1;
+ pointer-events: none;
+ border-radius: inherit;
+ background: rgba(var(--dock-neutral), var(--dock-cover));
+ -webkit-backdrop-filter: var(--pane-filter);
+ backdrop-filter: var(--pane-filter);
+}
 .bottom-nav .nav-capsule {
+ --nav-lift-radius: 40px;
  --lens-stretch: 1;
  --lens-compress: 1;
  transform: translate3d(calc(var(--nav-drag-index, var(--nav-index, 0)) * 100%), 0, 0)
             scale(var(--lens-stretch), var(--lens-compress));
  transition: transform 320ms cubic-bezier(.2,.78,.19,1);
 }
-body.liquid[data-wallpaper]:not([data-material=eco]) .bottom-nav .nav-capsule {
- background: linear-gradient(140deg, #ffffff22, transparent 46%, #63778512),
-             rgba(var(--photo-tint, var(--glass-tint)), .14);
- border: 1px solid #6174814d;
- box-shadow: inset 1px 2px 2px #ffffffe6, inset -1px -2px 2px #71848c47, 0 2px 4px #18222e1c;
+/* The optical surface can extend past the dock, even at the end tabs. */
+.bottom-nav:is(.nav-lifted,.nav-releasing) { overflow: visible; }
+.bottom-nav.nav-lifted .nav-capsule { border-radius: var(--nav-lift-radius); }
+@keyframes lower-glass-rim {
+ from { border-radius: var(--nav-lift-radius); }
 }
-body.liquid.theme-dark[data-wallpaper]:not([data-material=eco]) .bottom-nav .nav-capsule {
- background: linear-gradient(150deg, #ffffff22, transparent 64%, #ffffff0c),
-             rgba(var(--photo-tint, var(--glass-tint)), .19);
- border-color: #ffffff42;
- box-shadow: inset 1px 2px 2px #ffffff69, inset -1px -2px 2px #c8ebf130, 0 2px 5px #0005;
+.bottom-nav.nav-lowering .nav-capsule { animation: lower-glass-rim 440ms ease-out; }
+body.liquid[data-wallpaper]:not([data-material=eco]) .bottom-nav .nav-capsule,
+body[data-wallpaper] .bottom-nav.nav-tracking .nav-capsule {
+ background: transparent;
+ border: 1px solid #80808055;
+ box-shadow: inset 0 1px 1px #ffffffa8, inset 0 -1px 1px #80808055, 0 2px 4px #0000001c;
 }
-.bottom-nav.nav-tracking .nav-capsule {
+body.liquid[data-wallpaper]:not([data-material=eco]) .bottom-nav:is(.nav-lifted,.nav-lowering) .nav-capsule[data-refraction] {
+ z-index: 2 !important;
+ backdrop-filter: var(--nav-refraction);
+}
+.bottom-nav .nav-capsule::after {
+ content: "";
+ position: absolute;
+ inset: -1px;
+ border-radius: inherit;
+ pointer-events: none;
+ opacity: 0;
+ transition: opacity 130ms ease-out;
+ box-shadow: inset 0 1px 1px #fffffff5, inset 1.5px 0 2px #d9d9d994,
+             inset -1.5px -1px 2px #90909060, 0 2px 3px #00000026,
+             0 5px 10px #00000018;
+}
+.theme-dark .bottom-nav .nav-capsule::after {
+ box-shadow: inset 0 1px 1px #ffffffe6, inset 1.5px 0 2px #dededeaa,
+             inset -1.5px -1px 2px #b8b8b88c, 0 2px 4px #0008,
+             0 5px 12px #0005;
+}
+.bottom-nav.nav-lifted .nav-capsule::after { opacity: 1; }
+.bottom-nav:is(.nav-lifted,.nav-tracking) .nav-capsule {
  transition: none;
 }
 .bottom-nav .nav-preview, .bottom-nav [aria-current=page] {
  font-weight: 600;
 }
-.bottom-nav button > [data-icon] {
+.bottom-nav button > span {
  display: inline-flex;
  transform-origin: center;
  transition: transform 180ms ease-out;
 }
-.bottom-nav.nav-tracking button > [data-icon] { transition: none; }
+.bottom-nav:is(.nav-lifted,.nav-tracking) button > span { transition: none; }
 .bottom-nav [data-icon=timer] .nav-stroke { transform-origin:12px 14px; }
-.bottom-nav [data-icon=chart] .nav-stroke { transform-origin:12px 16px; }
+.bottom-nav [data-icon=chart] .nav-stroke { transform-origin:12px 16.5px; }
 .bottom-nav :is([data-icon=check],[data-icon=calendar]) .nav-stroke { stroke-dasharray:1 1; }
 body.liquid .glass::before { content: none; }
 .bottom-nav.nav-tracking .selected:not(.nav-preview) {
@@ -45,6 +95,7 @@ body.liquid .glass::before { content: none; }
 @media (min-width:900px) and (min-height:560px) {
  .bottom-nav, .bottom-nav button[data-page] { touch-action: pan-x pinch-zoom; }
  .bottom-nav .nav-capsule {
+  --nav-lift-radius: 21px;
   transform: translate3d(0, calc(var(--nav-drag-index, var(--nav-index, 0)) * 100%), 0)
              scale(var(--lens-compress), var(--lens-stretch));
  }
@@ -55,5 +106,6 @@ body.liquid .glass::before { content: none; }
  }
 }
 @media (prefers-reduced-motion:reduce) {
- .bottom-nav .nav-capsule, .bottom-nav button > [data-icon] { transition: none; }
+ .bottom-nav .nav-capsule, .bottom-nav .nav-capsule::after,
+ .bottom-nav button > span { transition: none; }
 }
