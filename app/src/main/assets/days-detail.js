@@ -3,7 +3,7 @@
 (() => {
  const backgroundKey = 'dayDetailBackground';
  const app = document.querySelector('.app');
- let selectedId = '', returnTarget = null, lastRenderKey = '';
+ let selectedId = '', returnTarget = null, lastRenderKey = '', detailMotion, cardReturn;
  let preferredBackground;
  try { preferredBackground = localStorage.getItem(backgroundKey); } catch {}
 
@@ -41,6 +41,23 @@
    </div>
   </div>`;
  $('sheetOverlay').before(detail);
+ const card = detail.querySelector('.day-detail-card');
+
+ function cardOrigin(source, destination) {
+  return {
+   x:source.left+source.width/2-destination.left-destination.width/2,
+   y:source.top+source.height/2-destination.top-destination.height/2,
+   scale:source.width/destination.width,
+   scaleY:source.height/destination.height
+  };
+ }
+ function cancelDetailMotion() {
+  detailMotion?.cancel();
+  detailMotion = null;
+  cardReturn?.cancel();
+  cardReturn = null;
+  stopSpringArrival(card);
+ }
 
  function background() {
   return preferredBackground || (data?.appearance?.preset === 'photo' ? 'app' : 'wood');
@@ -54,20 +71,41 @@
  function heading(event, info) {
   return info.days === 0 ? event.title + ' · 今天' : event.title + info.relation;
  }
- function closeDetail() {
+ function closeDetail(animate = true) {
   if (!selectedId) return;
+  const source = returnTarget?.isConnected ? returnTarget : app.querySelector(`[data-day-id="${CSS.escape(selectedId)}"]`);
+  const target = source?.getBoundingClientRect();
+  const canAnimate = animate && target?.width > 0 && target.bottom > 0 && target.top < innerHeight && !routeMotion.matches && !!card.animate;
+  const start = canAnimate ? getComputedStyle(card).transform : '';
+  cancelDetailMotion();
   selectedId = '';
-  detail.hidden = true;
   document.body.classList.remove('day-detail-open');
   app.inert = false;
-  const target = returnTarget?.isConnected ? returnTarget : $('addEvent');
-  target?.focus({preventScroll:true});
+  (source || $('addEvent'))?.focus({preventScroll:true});
   returnTarget = null;
+  if (!canAnimate) { detail.hidden = true; return; }
+  detail.inert = true;
+  detail.classList.add('closing');
+  const {x,y,scale,scaleY} = cardOrigin(target,card.getBoundingClientRect());
+  cardReturn = card.animate([{transform:start},{transform:`translate(${x}px,${y}px) scale(${scale},${scaleY})`}],{
+   id:'day-card-return',duration:250,easing:'cubic-bezier(.46,0,.24,1)',fill:'forwards'
+  });
+  const fade = detail.animate([{opacity:1},{opacity:.78,offset:.57},{opacity:0}],{duration:250,fill:'forwards'});
+  detailMotion = fade;
+  const finish = () => {
+   if (detailMotion !== fade) return;
+   detail.hidden = true;
+   detail.classList.remove('closing');
+   detail.inert = false;
+   cancelDetailMotion();
+  };
+  fade.finished.then(finish,finish);
  }
+ routeMotion.addEventListener?.('change',event=>{if(event.matches)detailMotion?.cancel();});
  function refreshDetail() {
   if (!selectedId) return;
   const event = selectedEvent();
-  if (!event || page !== 'events') { closeDetail(); return; }
+  if (!event || page !== 'events') { closeDetail(false); return; }
   const today = localDay();
   const pinned = data.pinnedEventId === selectedId;
   const mode = background();
@@ -86,9 +124,14 @@
   $('dayPinLabel').textContent = pinned ? '取消置顶' : '置顶';
   detail.dataset.background = mode;
  }
- window.openDayDetail = function(id) {
+ window.openDayDetail = function(id, source) {
   if (!data.events.some(e => e.id === id)) return;
-  if (!selectedId) returnTarget = document.activeElement;
+  const opening = !selectedId;
+  if (opening) returnTarget = source || document.activeElement;
+  const origin = source?.getBoundingClientRect();
+  cancelDetailMotion();
+  detail.classList.remove('closing');
+  detail.inert = false;
   selectedId = id;
   lastRenderKey = '';
   detail.hidden = false;
@@ -96,6 +139,11 @@
   document.body.classList.add('day-detail-open');
   app.inert = true;
   refreshDetail();
+  if (opening && origin?.width > 0 && !routeMotion.matches && detail.animate) {
+   const end = card.getBoundingClientRect();
+   playSpringArrival(card,{...cardOrigin(origin,end),opacity:.88,duration:405});
+   detailMotion = detail.animate([{opacity:.35},{opacity:1}],{duration:215,easing:'ease-out'});
+  }
   $('dayDetailBack').focus({preventScroll:true});
  };
  window.refreshDayDetail = refreshDetail;
@@ -106,10 +154,10 @@
  };
  const previousNavigate = navigate;
  navigate = function(next) {
-  if (selectedId && next !== 'events') closeDetail();
+  if (selectedId && next !== 'events') closeDetail(false);
   return previousNavigate(next);
  };
- $('dayDetailBack').onclick = closeDetail;
+ $('dayDetailBack').onclick = () => closeDetail();
  $('dayDetailEdit').onclick = () => editEvent(selectedId);
  $('dayDetailAdd').onclick = () => editEvent();
  $('dayDetailPin').onclick = () => {

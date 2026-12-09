@@ -1,7 +1,7 @@
 /* Dedicated secondary route. Its timer is a view of the single native timer. */
 body.focus-scene-open{overflow:hidden}
 body.focus-scene-open>.app{visibility:hidden}
-#focusScene{position:fixed;inset:0;z-index:20;isolation:isolate;display:flex;flex-direction:column;gap:12px;padding:18px 24px;color:#fff;background:#284a66;overflow:auto;overscroll-behavior:contain;animation:scene-enter .24s ease}
+#focusScene{position:fixed;inset:0;z-index:20;isolation:isolate;display:flex;flex-direction:column;gap:12px;padding:18px 24px;color:#fff;background:#284a66;overflow:auto;overscroll-behavior:contain;animation:scene-enter .42s cubic-bezier(.2,.8,.25,1)}
 #focusScene .scene-wallpaper{position:absolute;inset:0;z-index:-3;background-image:var(--scene-image);background-size:cover;background-position:50% var(--wallpaper-position,50%);filter:blur(var(--wallpaper-blur,0px));transform:scale(1.04);pointer-events:none}
 #focusScene .scene-shade{position:absolute;inset:0;z-index:-2;background:linear-gradient(180deg,#06172b77,transparent 38%,#06172b88),rgba(0,0,0,var(--scene-dim,.3));pointer-events:none}
 #focusScene button{color:#fff}
@@ -12,6 +12,15 @@ body.focus-scene-open>.app{visibility:hidden}
 #focusScene .scene-toolbar-tools{display:flex;gap:8px}
 #focusScene .scene-toolbar-tools button{display:grid;place-items:center;width:44px;height:44px;border-radius:15px}
 #focusScene button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}
+@media(prefers-reduced-motion:no-preference){
+ #focusScene .scene-toolbar{animation:scene-content-enter .42s .02s both cubic-bezier(.2,.8,.25,1)}
+ #focusScene .scene-quote{animation:scene-content-enter .48s .06s both cubic-bezier(.2,.8,.25,1)}
+ #focusScene .scene-dial{animation:scene-dial-enter .72s .03s both cubic-bezier(.18,.82,.24,1.12)}
+ #focusScene .scene-caption{animation:scene-content-enter .5s .12s both cubic-bezier(.2,.8,.25,1)}
+ #focusScene .scene-footer{animation:scene-content-enter .52s .16s both cubic-bezier(.2,.8,.25,1)}
+ #focusScene .scene-dock button{transition:transform .3s cubic-bezier(.2,.75,.25,1),background-color .25s ease,box-shadow .3s ease}
+ #focusScene .scene-dock button:active,#focusScene .scene-toolbar button:active{transform:scale(.94)}
+}
 #focusScene .scene-quote{display:flex;align-items:start;gap:12px;max-width:680px;min-height:48px;width:100%;margin:0 auto;text-align:left;justify-content:center;padding:5px 10px;font-size:16px;line-height:1.8;text-shadow:0 2px 12px #0007}
 #focusScene .scene-quote>span:first-child{font-size:38px;line-height:1.1}
 #focusScene .scene-main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:4px 0}
@@ -24,6 +33,9 @@ body.focus-scene-open>.app{visibility:hidden}
 #focusScene #sceneMode{font-size:10px;letter-spacing:3px;margin-bottom:15px;opacity:.82}
 #focusScene #sceneDigits svg{display:block;width:100%;height:auto;fill:currentColor;stroke:none;overflow:visible}
 #focusScene #sceneDigits polygon{opacity:.08}#focusScene #sceneDigits polygon.on{opacity:.98}
+#timerText span{display:inline-block}
+#focusScene #sceneDigits svg g g{font-size:54px}
+@media(prefers-reduced-motion:no-preference){#focusScene #sceneDigits polygon{transition:opacity 155ms ease-out}}
 #focusScene .scene-accessible-time{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%)}
 #focusScene .scene-caption{text-align:center;max-width:min(90vw,660px);flex-shrink:0}
 #focusScene .scene-task{font-size:17px;font-weight:550;line-height:1.6;border-radius:17px;padding:10px 18px;max-width:100%;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -95,5 +107,7 @@ body.focus-scene-open>.app{visibility:hidden}
 #focusScene[data-background=photo] :is(.scene-glass,.scene-dial){background:linear-gradient(135deg,#ffffff20,#ffffff04),rgba(var(--photo-scene-tint,18,28,40),.76);border-color:#ffffff55}
 #focusScene[data-background=photo] .scene-toggle{background:rgba(var(--photo-scene-tint,18,28,40),.9);border-color:#ffffff66}
 #focusScene[data-background=photo] #sceneArc{stroke:var(--photo-scene-accent,#fff)}
-@keyframes scene-enter{from{opacity:.4;transform:translateY(8px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){#focusScene{animation:none}#focusScene #sceneArc{transition:none}}
+@keyframes scene-enter{from{opacity:.35;transform:scale(.992)}to{opacity:1;transform:scale(1)}}
+@keyframes scene-content-enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes scene-dial-enter{from{opacity:0;transform:translateY(15px) scale(.94)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){#focusScene,#focusScene *{animation:none!important;transition:none!important}#focusScene #sceneArc{transition:none}}

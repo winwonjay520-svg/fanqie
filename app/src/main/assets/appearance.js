@@ -71,7 +71,8 @@ function flushAppearance(){
  const patch=appearanceDraft;appearanceDraft=undefined;updateAppearance(patch);
 }
 function appearance(onClose){
- if(typeof onClose==='function')returnFromAppearance=onClose;
+ const openingFromSettings=typeof onClose==='function';
+ if(openingFromSettings)returnFromAppearance=onClose;
  flushAppearance();appearanceOpen=true;const a=data.appearance;
  const currentSection=$('appearanceMaterial') && !$('appearanceMaterial').hidden?'material':'background';
  const presetButtons=Object.entries(wallpapers).filter(([id])=>!['white','black'].includes(id)).map(([id,preset])=>
@@ -133,12 +134,26 @@ function appearance(onClose){
  $('resetAppearance').onclick=()=>{flushAppearance();if(updateAppearance({preset:'white',tone:'light',blur:0,dim:28,glass:64,position:50,liquid:true,material:'clear'})){appearance();toast('已恢复默认外观，图片仍可重新选择');}};
  $('removePhoto').onclick=()=>{flushAppearance();sheet('移除这张背景？','<p class="sheet-description">将删除保存在番茄里的图片副本，手机相册原图不受影响。恢复当前深浅模式的纯色背景。</p><button class="primary" id="confirmRemovePhoto">移除并恢复纯色背景</button><button class="text-button" id="cancelRemovePhoto">保留这张图片</button>');$('confirmRemovePhoto').onclick=()=>{try{const next=JSON.parse(Native.removeWallpaper());if(next.error){toast(next.error);return;}data.appearance=next;applyAppearance(next);appearance();toast('已移除背景图片');}catch(e){toast('移除失败，请重试');}};$('cancelRemovePhoto').onclick=appearance;};
  appearanceKey='';applyAppearance(a);
+ if(openingFromSettings){
+  $('sheetBody').closest('.sheet').scrollTop=0;
+  animateAppearanceRoute(1);
+ }
+}
+function animateAppearanceRoute(direction){
+ const duration=direction>0?380:320;
+ playSpringArrival($('sheetTitle'),{x:12*direction,opacity:.74,duration});
+ playSpringArrival($('sheetBody'),{x:24*direction,opacity:.68,duration});
 }
 function sliderControl(key,label,value,min,max,unit){return `<label class="range-label" for="range-${key}"><span>${label}</span><output id="value-${key}">${value}${unit}</output></label><input id="range-${key}" data-appearance-range="${key}" class="appearance-range" type="range" min="${min}" max="${max}" step="1" value="${value}">`;}
 function wallpaperLoading(){wallpaperBusy=true;if($('choosePhoto')){$('choosePhoto').disabled=true;$('choosePhoto').innerHTML=icon('image')+'<span>正在处理图片…</span>';}}
 function wallpaperPicked(success,error){wallpaperBusy=false;refresh();if(appearanceOpen&&!$('sheetOverlay').hidden)appearance();if(error)toast(error);else if(success)toast('图片背景已保存，可以调整玻璃效果');}
 const originalSheet=sheet,originalCloseSheet=closeSheet;
-sheet=function(title,body){$('sheetOverlay').classList.remove('appearance-overlay');originalSheet(title,body);};
+sheet=function(title,body){
+ stopSpringArrival($('sheetTitle'));
+ stopSpringArrival($('sheetBody'));
+ $('sheetOverlay').classList.remove('appearance-overlay');
+ originalSheet(title,body);
+};
 closeSheet=function(){
  const onClose=appearanceOpen?returnFromAppearance:undefined;
  returnFromAppearance=undefined;
@@ -146,6 +161,8 @@ closeSheet=function(){
  appearanceOpen=false;
  if($('appearanceMaterial'))$('appearanceMaterial').hidden=true;
  $('sheetOverlay').classList.remove('appearance-overlay');
+ stopSpringArrival($('sheetTitle'));
+ stopSpringArrival($('sheetBody'));
  originalCloseSheet();
  onClose?.();
 };

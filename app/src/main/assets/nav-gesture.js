@@ -5,11 +5,23 @@
  const items = Array.from(nav.querySelectorAll('button[data-page]'));
  const glyphs = items.map(item => item.querySelector('[data-icon]'));
  const labels = items.map(item => item.querySelector('span:last-child'));
+ const faces = {
+  timer:'M9.4 2.2h5.2a1.15 1.15 0 1 1 0 2.3h-1.3v1.4a8.35 8.35 0 1 1-2.6 0V4.5H9.4a1.15 1.15 0 1 1 0-2.3Z',
+  check:'M6.8 3.4h10.4a3.4 3.4 0 0 1 3.4 3.4v10.4a3.4 3.4 0 0 1-3.4 3.4H6.8a3.4 3.4 0 0 1-3.4-3.4V6.8a3.4 3.4 0 0 1 3.4-3.4Z',
+  calendar:'M7 3.5a1.2 1.2 0 0 1 2.4 0v1.1h5.2V3.5a1.2 1.2 0 0 1 2.4 0v1.1h.5a3.3 3.3 0 0 1 3.3 3.3v9.7a3.3 3.3 0 0 1-3.3 3.3h-11a3.3 3.3 0 0 1-3.3-3.3V7.9a3.3 3.3 0 0 1 3.3-3.3H7Z',
+  chart:'M4 20h16a1 1 0 0 1 0 2H4a1 1 0 1 1 0-2Z'
+ };
+ const details = {
+  timer:['M12 13.8l3.6-3.6'],
+  check:['m7.8 12.1 2.8 2.8 5.7-6'],
+  calendar:['M6.6 9.2h10.8M7.4 13h2.4m4.4 0h2.4m-9.2 3.5h2.4'],
+  chart:['M4.5 17.2v-5.1a1.8 1.8 0 0 1 3.6 0v5.1Z','M10.2 17.2V5.8a1.8 1.8 0 0 1 3.6 0v11.4Z','M15.9 17.2V9a1.8 1.8 0 0 1 3.6 0v8.2Z']
+ };
  glyphs.forEach(glyph => {
-  const [outline,...strokes] = navigationGlyphs[glyph.dataset.icon];
+  const name=glyph.dataset.icon;
   const svg = glyph.querySelector('svg');
-  svg.innerHTML = '<path d="'+outline+'"/>' +
-   strokes.map(d=>'<path class="nav-stroke" pathLength="1" d="'+d+'"/>').join('');
+  svg.innerHTML = '<path class="nav-face" d="'+faces[name]+'"/>' +
+   details[name].map(d=>'<path class="nav-stroke" pathLength="1" d="'+d+'"/>').join('');
  });
  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
  let gesture = null;

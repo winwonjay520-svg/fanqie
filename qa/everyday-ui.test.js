@@ -41,12 +41,24 @@ let count=0;function ok(value,label){assert(value,label);count++;console.log('PA
     navigate('workspace');
   });
   const callCount=await page.evaluate(()=>__nativeCalls.length);
-  await page.locator('[data-task-start]').first().click();
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  ok(await page.evaluate(()=>{
+    document.querySelector('[data-task-start]').click();
+    return document.querySelector('.todo-setup-panel').getAnimations().some(a=>a.id==='route-spring');
+  }),name+': timer setup expands from the selected task');
   ok(await page.evaluate(count=>todoView==='setup'&&data.timer.label==='原计划'&&__nativeCalls.length===count,callCount),
     name+': choosing a plan opens timer setup without switching the running timer');
-  await page.locator('#todoSetupBack').click();
+  ok(await page.evaluate(()=>{
+    $('todoSetupBack').click();
+    return document.querySelector('.task-card').getAnimations().some(a=>a.id==='route-spring');
+  }),name+': returning quickly settles on the original task card');
   ok(await page.evaluate(()=>page==='workspace'&&data.timer.status==='running'),name+': returning from timer setup reopens the plan');
-  await page.evaluate(()=>{__qaSeedTimer({});refresh();navigate('focus');});await page.locator('#addTodoButton').click();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  ok(await page.evaluate(()=>{
+    __qaSeedTimer({});refresh();navigate('focus');
+    $('addTodoButton').click();
+    return document.querySelector('.todo-setup-panel').getAnimations().every(a=>a.id!=='route-spring');
+  }),name+': timer setup opens immediately with reduced motion');
   ok(await page.locator('[data-todo-mode]').count()===3&&await page.locator('#todoCustom').count()===1,name+': ordinary todos retain all three timer modes');
   await page.evaluate(()=>{setTodoView('list');navigate('events');editEvent();});
   await page.locator('#eventTitle').fill('结婚周年');await page.locator('#eventCategory').selectOption('重要纪念');

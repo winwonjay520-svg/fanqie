@@ -5,6 +5,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $projectDir = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $projectDir
+$soundFiles = @('Balanced Noise.m4a', 'Bright Noise.m4a', 'Dark Noise.m4a')
+foreach ($soundFile in $soundFiles) {
+    $asset = Join-Path $projectDir "dist/Apple-Background-Sounds/$soundFile"
+    if (!(Test-Path -LiteralPath $asset -PathType Leaf)) { throw "Bundled audio missing: $asset" }
+}
 $env:JAVA_HOME = $JdkPath
 & .\gradlew.bat :app:assembleRelease :app:lintRelease --console=plain
 if ($LASTEXITCODE -ne 0) { throw 'Android build failed' }
@@ -28,7 +33,7 @@ try {
     }
     $toolsPath = Join-Path $SdkRoot 'build-tools\36.0.0'
     $aligned = Join-Path $outputDir 'lumi-aligned.apk'
-    $apk = Join-Path $outputDir 'Fanqie-2.9.12.apk'
+    $apk = Join-Path $outputDir 'Fanqie-2.9.21.apk'
     & "$toolsPath\zipalign.exe" -f -p 4 app\build\outputs\apk\release\app-release-unsigned.apk $aligned
     if ($LASTEXITCODE -ne 0) { throw 'APK alignment failed' }
     & "$toolsPath\apksigner.bat" sign --ks $keyPath --ks-key-alias lumi --ks-pass env:LUMI_SIGNING_PASSWORD --key-pass env:LUMI_SIGNING_PASSWORD --out $apk $aligned

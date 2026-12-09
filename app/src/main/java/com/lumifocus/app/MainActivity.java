@@ -18,6 +18,7 @@ public class MainActivity extends Activity {
     private boolean sceneFullscreen;
     private static final int PICK_EVENTS = 21;
     private boolean pageReady;
+    private int statusInset;
     private boolean importingEvents;
     private byte[] pendingWrite;
     private BackupStore.Prepared pendingBackup;
@@ -26,7 +27,7 @@ public class MainActivity extends Activity {
     private android.widget.FrameLayout container;
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
-        getWindow().setStatusBarColor(Color.WHITE);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.WHITE);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         web = new WebView(this); web.setBackgroundColor(Color.WHITE);
@@ -36,7 +37,7 @@ public class MainActivity extends Activity {
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         web.setWebViewClient(new WebViewClient() {
-            @Override public void onPageFinished(WebView view,String url){pageReady=true;handleLaunchIntent();}
+            @Override public void onPageFinished(WebView view,String url){pageReady=true;applyStatusInset();handleLaunchIntent();}
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 android.net.Uri uri=request.getUrl();
@@ -51,16 +52,29 @@ public class MainActivity extends Activity {
         container = new android.widget.FrameLayout(this);
         container.setBackgroundColor(Color.WHITE);
         container.addView(web, new android.widget.FrameLayout.LayoutParams(-1,-1));
-        if (Build.VERSION.SDK_INT >= 30) {
-            getWindow().setDecorFitsSystemWindows(false);
-            container.setOnApplyWindowInsetsListener((view, insets) -> {
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        else getWindow().getDecorView().setSystemUiVisibility(getWindow().getDecorView().getSystemUiVisibility()
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        container.setOnApplyWindowInsetsListener((view, insets) -> {
+            int top;
+            if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                view.setPadding(safe.left,safe.top,safe.right,safe.bottom);
-                return WindowInsets.CONSUMED;
-            });
-        }
+                view.setPadding(safe.left,0,safe.right,safe.bottom);
+                top=safe.top;
+            } else {
+                view.setPadding(insets.getSystemWindowInsetLeft(),0,insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+                top=insets.getSystemWindowInsetTop();
+            }
+            if(top!=statusInset){statusInset=top;applyStatusInset();}
+            return Build.VERSION.SDK_INT>=30?WindowInsets.CONSUMED:insets.consumeSystemWindowInsets();
+        });
         setContentView(container);
         web.loadUrl("file:///android_asset/index.html");
+    }
+    private void applyStatusInset(){
+        if(!pageReady)return;
+        float size=statusInset/getResources().getDisplayMetrics().density;
+        web.evaluateJavascript("document.documentElement.style.setProperty('--system-top','"+size+"px')",null);
     }
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -76,7 +90,7 @@ public class MainActivity extends Activity {
             showEventImport(uri);
         } else if (intent.getBooleanExtra("openSounds", false)) {
             intent.removeExtra("openSounds");
-            web.evaluateJavascript("window.showSounds&&showSounds()", null);
+            web.evaluateJavascript("window.showMusic&&showMusic()", null);
         }
     }
 
@@ -303,8 +317,17 @@ public class MainActivity extends Activity {
         if(!largeClock&&photo)color=PhotoPalette.surface(look.optString("photoColor"),dark);
         container.setBackgroundColor(color);
         web.setBackgroundColor(color);
-        getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
-        getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(color);
+        if(Build.VERSION.SDK_INT>=30){
+            WindowInsetsController controller=getWindow().getInsetsController();
+            int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            if(controller!=null)controller.setSystemBarsAppearance(dark?0:mask,mask);
+        }else{
+            int light=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            View decor=getWindow().getDecorView();
+            int system=decor.getSystemUiVisibility()&~light;
+            decor.setSystemUiVisibility(dark?system:system|light);
+        }
         updateSceneWindow();
     }
     private void updateSceneWindow(){
@@ -314,7 +337,7 @@ public class MainActivity extends Activity {
             if(controller!=null){controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);if(hide)controller.hide(WindowInsets.Type.systemBars());else controller.show(WindowInsets.Type.systemBars());}
         }else{
             View decor=getWindow().getDecorView();int flags=decor.getSystemUiVisibility();
-            int fullscreen=View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
+            int fullscreen=View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
             decor.setSystemUiVisibility(hide?flags|fullscreen:flags&~fullscreen);
         }
     }

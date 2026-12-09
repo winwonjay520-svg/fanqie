@@ -1,7 +1,7 @@
 'use strict';
 const chartColors=['#7f9fbd','#89b3aa','#aa9ac1','#c6a68f','#b8b182','#a7b7c6'];
 let chartModel=null,trendView='bar';
-let lineRenderedSize='',chartResizeFrame;
+let lineRenderedSize='',lineDataKey='',linePoints=[],lineRevealPending=false,chartResizeFrame;
 let savedTrendView;
 try{const saved=localStorage.getItem('lumi-trend-view');if(saved==='line')trendView=saved;}catch(e){}
 function chartPercent(value,total){if(!total)return '0%';const p=value/total*100;return p>0&&p<.1?'<0.1%':p.toFixed(p<10?1:0)+'%';}
@@ -10,6 +10,7 @@ function chartRangeLabel(bucket){return bucket.start===bucket.end?bucket.start:b
 function setTrendView(view){
  if(!['bar','line'].includes(view))return;trendView=view;
  $('barChart').hidden=view!=='bar';$('lineChart').hidden=view!=='line';
+ if(view==='line'&&lineRevealPending){lineRevealPending=false;drawChartLine($('lineChart'),linePoints);}
  document.querySelectorAll('[data-trend-view]').forEach(b=>{const active=b.dataset.trendView===view;b.classList.toggle('selected',active);b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});
  if(savedTrendView!==view){try{localStorage.setItem('lumi-trend-view',view);savedTrendView=view;}catch(e){}}
 }
@@ -30,16 +31,43 @@ function renderCharts(prepared){
  const sum=buckets.reduce((n,b)=>n+b.seconds,0),average=sum/buckets.length;
  $('chartCaption').textContent=sum>0?`${({day:'每天',week:'每周',month:'每月',year:'每年'})[step]}平均约 ${average<1?'<1 秒':durationLabel(Math.round(average))} · 点击图表查看记录`:'还没有专注记录，开始一次计时后点亮趋势';
 }
+function drawChartLine(host,points){
+ if(routeMotion.matches||document.hidden||!host.animate||!points.some(p=>p.b.seconds))return;
+ const stroke=host.querySelector('.line-stroke,.calendar-stroke'),area=host.querySelector('path[fill]');
+ let length=0;
+ const distances=points.map((point,i)=>{
+  if(i)length+=Math.hypot(point.x-points[i-1].x,point.y-points[i-1].y);
+  return length;
+ });
+ const duration=Math.min(820,430+points.length*16);
+ const dash=stroke.getTotalLength();
+ if(dash>0)stroke.animate([{strokeDasharray:`${dash} ${dash}`,strokeDashoffset:dash},
+  {strokeDasharray:`${dash} ${dash}`,strokeDashoffset:0}],{id:'chart-draw',duration});
+ area.animate([{opacity:0},{opacity:1}],{id:'chart-draw',delay:duration*.45,duration:duration*.55,fill:'backwards',easing:'ease-out'});
+ host.querySelectorAll('.line-point,.calendar-point').forEach((dot,i)=>{
+  dot.animate([{opacity:.06},{opacity:1}],{id:'chart-draw',delay:length?duration*distances[i]/length:0,duration:130,fill:'backwards',easing:'ease-out'});
+ });
+}
 function renderLine(buckets,step,scale){
- const {width,height}=lineDimensions();lineRenderedSize=width+'x'+height;
+ const {width,height}=lineDimensions(),size=width+'x'+height;
+ const key=JSON.stringify([step,buckets.map(b=>[b.key,b.seconds])]);
+ if(key===lineDataKey&&size===lineRenderedSize)return;
+ if(key!==lineDataKey){lineDataKey=key;lineRevealPending=true;}
+ lineRenderedSize=size;
  const left=34,right=width-14,top=17,bottom=height-36,plotH=bottom-top,count=buckets.length;
  const points=buckets.map((b,i)=>({x:left+(count>1?i/(count-1):.5)*(right-left),y:bottom-b.seconds/scale.divisor/scale.max*plotH,b}));
+ linePoints=points;
  const path=points.map((p,i)=>(i?'L':'M')+p.x.toFixed(2)+','+p.y.toFixed(2)).join(' ');
  const area=points.length?`${path} L${points[points.length-1].x},${bottom} L${points[0].x},${bottom} Z`:'';
  const grid=Array.from({length:3},(_,i)=>{const y=top+i*plotH/2,value=scale.max*(1-i/2);return `<line class="line-grid" x1="${left}" x2="${right}" y1="${y}" y2="${y}"/><text class="line-axis" x="${left-7}" y="${y+3}" text-anchor="end">${Number(value.toFixed(2))}</text>`;}).join('');
+ const tapAreas=points.map((p,i)=>{
+  const start=i===0?left-8:(points[i-1].x+p.x)/2;
+  const end=i===count-1?right+8:(p.x+points[i+1].x)/2;
+  return `<rect class="line-hit-area" x="${start}" y="${top-6}" width="${end-start}" height="${height-top}" fill="transparent" data-trend-key="${p.b.key}" aria-hidden="true"/>`;
+ }).join('');
  const dots=points.map(p=>`<circle class="line-point" role="button" tabindex="0" data-trend-key="${p.b.key}" cx="${p.x}" cy="${p.y}" r="${count>10?2.8:4}" aria-label="${chartRangeLabel(p.b)}，${durationLabel(p.b.seconds)}，查看记录"/>`).join('');
  const labels=points.filter((_,i)=>count<=7||i===0||i===count-1||i===Math.floor(count/2)).map(p=>`<text class="line-axis" x="${p.x}" y="${height-12}" text-anchor="${p===points[0]?'start':p===points[count-1]?'end':'middle'}">${chartLabel(p.b,step)}</text>`).join('');
- $('lineChart').innerHTML=`<svg viewBox="0 0 ${width} ${height}" role="group" aria-label="专注趋势折线图，单位${scale.unit}"><defs><linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#9fbcd5" stop-opacity=".38"/><stop offset="100%" stop-color="#dfeaf5" stop-opacity=".03"/></linearGradient></defs>${grid}<path d="${area}" fill="url(#trendFill)"/><path d="${path}" class="line-stroke"/>${dots}${labels}</svg>`;
+ $('lineChart').innerHTML=`<svg viewBox="0 0 ${width} ${height}" role="group" aria-label="专注趋势折线图，单位${scale.unit}"><defs><linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#9fbcd5" stop-opacity=".38"/><stop offset="100%" stop-color="#dfeaf5" stop-opacity=".03"/></linearGradient></defs>${grid}<path d="${area}" fill="url(#trendFill)"/><path d="${path}" class="line-stroke"/>${tapAreas}${dots}${labels}</svg>`;
 }
 function lineDimensions(){
  const card=$('lineChart').parentElement,style=getComputedStyle(card);

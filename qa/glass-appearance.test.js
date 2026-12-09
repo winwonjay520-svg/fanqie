@@ -102,8 +102,23 @@ async function checkProfile(browser, name, width, height) {
   await click('#settingsButton');
   assert.equal(await page.locator('#settingNavHaptics').isChecked(), false);
   await page.locator('#settingFocus').fill('37');
-  await click('#openAppearance');
-  await click('#previewDone');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const incoming = await page.evaluate(()=>{
+    $('openAppearance').click();
+    const frames=$('sheetBody').getAnimations().find(a=>a.id==='route-spring')?.effect.getKeyframes();
+    return frames?.map(frame=>({x:new DOMMatrix(frame.transform).m41,opacity:Number(frame.opacity)}));
+  });
+  assert.equal(incoming[0].x,24,'appearance arrives from the forward direction');
+  const overshoot=-Math.min(...incoming.map(frame=>frame.x));
+  assert(overshoot>0 && overshoot<4,'the transition settles with a small rebound');
+  assert.deepEqual(incoming.at(-1),{x:0,opacity:1});
+  assert(incoming.every((frame,index)=>index===0||frame.opacity>=incoming[index-1].opacity),
+    'opacity increases smoothly without pulsing as the sheet settles');
+  const returning = await page.evaluate(()=>{
+    $('previewDone').click();
+    return $('sheetBody').getAnimations().find(a=>a.id==='route-spring')?.effect.getKeyframes()[0].transform;
+  });
+  assert.match(returning,/translate3d\(-24px/,'settings return from the opposite direction');
   assert.equal(await page.locator('#settingFocus').inputValue(), '37',
     'returning from appearance preserves the unsaved settings draft');
   assert.equal(await page.evaluate(() => data.settings.focus), 25,
@@ -111,6 +126,13 @@ async function checkProfile(browser, name, width, height) {
   await click('#openAppearance');
   await page.evaluate(() => handleBack());
   assert.equal(await page.locator('#settingFocus').inputValue(), '37');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert(await page.evaluate(()=>{
+    $('openAppearance').click();
+    const still=$('sheetBody').getAnimations().every(a=>a.id!=='route-spring');
+    $('previewDone').click();
+    return still && $('sheetBody').getAnimations().every(a=>a.id!=='route-spring');
+  }),'reduced motion disables both settings transitions');
   await click('#closeSheet');
   assert.deepEqual(errors, []);
   await page.close();

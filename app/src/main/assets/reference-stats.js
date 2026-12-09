@@ -74,6 +74,7 @@ function renderReferenceChart(unit,model){
  const stride=unit==='year'?2:7;
  const labels=points.filter((_,i)=>i===0||i===points.length-1||(i%stride===0&&points.length-1-i>Math.max(2,stride/2))).map(p=>`<text x="${p.x}" y="${height-8}" text-anchor="${p===points[0]?'start':p===points[points.length-1]?'end':'middle'}" class="calendar-axis">${Number(p.b.key.slice(unit==='year'?5:8))}${unit==='year'?'月':'日'}</text>`).join('');
  host.innerHTML=`<svg viewBox="0 0 ${width} ${height}" role="group" aria-label="${escapeHTML(model.key)} 专注趋势，单位${scale.unit}"><defs><linearGradient id="${gradient}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".30"/><stop offset="1" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs>${grid}<path d="${area}" fill="url(#${gradient})"/><path d="${path}" class="calendar-stroke"/>${points.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="${unit==='month'?3:4}" class="calendar-point" role="button" tabindex="0" data-calendar-key="${p.b.key}" aria-label="${p.b.key}，${escapeHTML(durationLabel(p.b.seconds))}，查看记录"/>`).join('')}${labels}<text x="${left}" y="10" class="calendar-axis">${scale.unit}</text></svg>`;
+ if(previous?.model!==model)drawChartLine(host,points);
 }
 function resizeReferenceCharts(){
  if(page!=='stats'||document.hidden)return;cancelAnimationFrame(referenceResizeFrame);referenceResizeFrame=requestAnimationFrame(()=>{

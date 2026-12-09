@@ -60,6 +60,27 @@ function localDay(value=Date.now()){const d=new Date(value);return `${d.getFullY
 function dayOffset(offset){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+offset);return localDay(d);}
 function dayIndex(date){const parts=date.split('-').map(Number);return Math.floor(Date.UTC(parts[0],parts[1]-1,parts[2])/86400000);}
 function formatTime(ms){const sec=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return h?`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;}
+function renderTimerDigits(value, tick){
+ const time=$('timerText'),previous=time.textContent;
+ if(time.childElementCount!==value.length){
+  time.replaceChildren(...Array.from(value,char=>{
+   const slot=document.createElement('span');slot.textContent=char;return slot;
+  }));
+  return;
+ }
+ if(previous===value)return;
+ Array.from(time.children).forEach((slot,i)=>{
+  if(value[i]===previous[i])return;
+  slot.textContent=value[i];
+  if(tick&&value[i]!==':')animateTimerDigit(slot);
+ });
+}
+function animateTimerDigit(slot){
+ if(routeMotion.matches||document.hidden||!slot.animate)return;
+ slot.animate([{translate:'0 .09em',opacity:.64},{translate:'0 0',opacity:1}],{
+  id:'timer-tick',duration:185,easing:'cubic-bezier(.18,.72,.24,1)'
+ });
+}
 function active(){return data&&['running','paused'].includes(data.timer.status);}
 function render(){
  if(window.applyAppearance) applyAppearance(data.appearance);
@@ -69,7 +90,7 @@ function render(){
  document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('selected',b.dataset.mode===shownMode);b.setAttribute('aria-selected',String(b.dataset.mode===shownMode));});
  $('taskLabel').textContent=t.mode==='break'?'休息一下':t.label||'自由专注';
  const elapsed=t.elapsedNow??t.elapsed;
- $('timerText').textContent=formatTime(t.mode==='up'?Math.floor(elapsed/1000)*1000:Math.max(0,t.duration*1000-elapsed));
+ renderTimerDigits(formatTime(t.mode==='up'?Math.floor(elapsed/1000)*1000:Math.max(0,t.duration*1000-elapsed)),running&&page==='focus'&&!window.isFocusSceneOpen?.());
  $('timerText').classList.toggle('long',$('timerText').textContent.length>5);
  $('timerModeLabel').textContent=({focus:'FOCUS TIME',up:'MAKE TIME COUNT',down:'COUNTDOWN',break:'TAKE A BREATH'})[t.mode];
  $('timerCaption').textContent=({idle:t.mode==='break'?'放松，也是前进的一部分':'一段专注，一点进步',running:t.mode==='break'?'深呼吸，给自己一点留白':'此刻，只做好这一件事',paused:'停一停，随时可以继续',completed:t.mode==='break'?'休息结束，轻装再出发':t.completed?'这段时光，已成为你的积累':'每一份认真，都值得被记录'})[t.status];
@@ -106,7 +127,20 @@ function render(){
  scheduleRefresh();
 }
 function navigate(next){if(window.setImmersive&&document.body.classList.contains('immersive'))setImmersive(false);page=next;document.body.classList.toggle('days-view',next==='events');if(window.moveNavCapsule)moveNavCapsule(next);document.querySelectorAll('.page').forEach(el=>el.classList.toggle('active',el.id===next+'Page'));document.querySelectorAll('[data-page]').forEach(el=>el.classList.toggle('selected',el.dataset.page===next));if(data)render();window.scrollTo(0,0);}
-function sheet(title,body){$('sheetTitle').textContent=title;$('sheetBody').innerHTML=body;$('sheetOverlay').hidden=false;document.body.style.overflow='hidden';icons($('sheetBody'));}
+function sheet(title,body){
+ const content=$('sheetBody'),panel=content.closest('.sheet');
+ $('sheetTitle').textContent=title;content.innerHTML=body;
+ const action=content.querySelector('#saveEvent,#saveTask,#savePlan,#saveSettings,#saveWorkflow,#todoSaveAdvanced,#addDayPlan,#chartDetailDone,#detailDone');
+ panel.classList.toggle('sheet-with-action',!!action);
+ if(action){
+  const fields=document.createElement('div'),footer=document.createElement('div'),error=content.querySelector('#formError');
+  fields.className='sheet-fields';footer.className='sheet-primary-action';
+  fields.append(...content.childNodes);
+  if(error)footer.append(error);
+  footer.append(action);content.append(fields,footer);
+ }
+ $('sheetOverlay').hidden=false;document.body.style.overflow='hidden';icons(content);
+}
 function closeSheet(){$('sheetOverlay').hidden=true;document.body.style.overflow='';}
 function handleBack(){if(document.body.classList.contains('immersive')&&$('sheetOverlay').hidden){setImmersive(false);return true;}if(!$('sheetOverlay').hidden){closeSheet();return true;}if(page!=='focus'){navigate('focus');return true;}return false;}
 function configure(mode,duration,label,taskId){return command('configure',{mode,duration,label:label??data.timer.label??'自由专注',taskId:taskId??((label===undefined||label===data.timer.label)?data.timer.taskId||'':'')});}
@@ -151,16 +185,19 @@ function renderStats(){
 }
 function settings(){
  const s=data.settings;
- sheet('调整自己的节奏',`<p class="sheet-description">时间由你定义，专注由此发生。</p><div class="field-row"><div><label class="form-label" for="settingFocus">番茄 · 分钟</label><input class="field" id="settingFocus" type="number" value="${s.focus}" min="1" max="1440"></div><div><label class="form-label" for="settingGoal">日目标 · 分钟</label><input class="field" id="settingGoal" type="number" value="${s.goal}" min="1" max="1440"></div></div><div class="field-row"><div><label class="form-label" for="settingShort">短休息 · 分钟</label><input class="field" id="settingShort" type="number" value="${s.short}" min="1" max="1440"></div><div><label class="form-label" for="settingLong">长休息 · 分钟</label><input class="field" id="settingLong" type="number" value="${s.long}" min="1" max="1440"></div></div><label class="settings-row"><span><b>完成提示音</b><small>通知声音与振动跟随系统通知设置</small></span><input class="switch" id="settingSound" type="checkbox" ${s.sound?'checked':''}></label><label class="settings-row"><span><b>导航触感</b><small>切换栏目时轻振，跟随系统触感设置</small></span><input class="switch" id="settingNavHaptics" type="checkbox" ${s.navigationHaptics!==false?'checked':''}></label><label class="settings-row"><span><b>专注时保持亮屏</b><small>仅在应用前台计时期间生效</small></span><input class="switch" id="settingAwake" type="checkbox" ${s.keepAwake?'checked':''}></label><p class="error-text" id="formError"></p><button class="primary" id="saveSettings">保存设置</button><button class="text-button" id="startRest">${icon('leaf')} 开始一段休息</button><button class="text-button" id="openAppearance">背景与液态玻璃</button><button class="text-button" id="exportData">导出本地数据备份</button><p class="sheet-footer">番茄 2.9.12<br>离线使用，无广告，无需账号<br>统计按专注结束日期归档，休息不计入统计<br>卸载会清除本地数据，请提前导出备份</p>`);
+ sheet('调整自己的节奏',`<p class="sheet-description">时间由你定义，专注由此发生。</p><div class="field-row"><div><label class="form-label" for="settingFocus">番茄 · 分钟</label><input class="field" id="settingFocus" type="number" value="${s.focus}" min="1" max="1440"></div><div><label class="form-label" for="settingGoal">日目标 · 分钟</label><input class="field" id="settingGoal" type="number" value="${s.goal}" min="1" max="1440"></div></div><div class="field-row"><div><label class="form-label" for="settingShort">短休息 · 分钟</label><input class="field" id="settingShort" type="number" value="${s.short}" min="1" max="1440"></div><div><label class="form-label" for="settingLong">长休息 · 分钟</label><input class="field" id="settingLong" type="number" value="${s.long}" min="1" max="1440"></div></div><label class="settings-row"><span><b>完成提示音</b><small>通知声音与振动跟随系统通知设置</small></span><input class="switch" id="settingSound" type="checkbox" ${s.sound?'checked':''}></label><label class="settings-row"><span><b>导航触感</b><small>切换栏目时轻振，跟随系统触感设置</small></span><input class="switch" id="settingNavHaptics" type="checkbox" ${s.navigationHaptics!==false?'checked':''}></label><label class="settings-row"><span><b>专注时保持亮屏</b><small>仅在应用前台计时期间生效</small></span><input class="switch" id="settingAwake" type="checkbox" ${s.keepAwake?'checked':''}></label><p class="error-text" id="formError"></p><button class="primary" id="saveSettings">保存设置</button><button class="text-button" id="startRest">${icon('leaf')} 开始一段休息</button><button class="text-button" id="openAppearance">背景与液态玻璃</button><button class="text-button" id="exportData">导出本地数据备份</button><p class="sheet-footer">番茄 2.9.21<br>离线使用，无广告，无需账号<br>统计按专注结束日期归档，休息不计入统计<br>卸载会清除本地数据，请提前导出备份</p>`);
  $('saveSettings').onclick=()=>{const value={focus:Number($('settingFocus').value),goal:Number($('settingGoal').value),short:Number($('settingShort').value),long:Number($('settingLong').value),sound:$('settingSound').checked,navigationHaptics:$('settingNavHaptics').checked,keepAwake:$('settingAwake').checked};if(['focus','goal','short','long'].some(k=>!Number.isInteger(value[k])||value[k]<1||value[k]>1440)){$('formError').textContent='请输入 1–1440 之间的整数分钟';return;}const old=s.focus;if(command('settings',{value})){if(!active()&&data.timer.mode==='focus'&&data.timer.duration===old*60)configure('focus',value.focus*60);closeSheet();toast('节奏已更新');}};
  $('startRest').onclick=()=>{if(active()){toast('请先结束当前计时');return;}closeSheet();configure('break',data.settings.short*60);navigate('focus');};
  $('openAppearance').onclick=()=>{
+  const sheetScroll=$('sheetBody').closest('.sheet').scrollTop;
   const draft=[...$('sheetBody').querySelectorAll('input[id^="setting"]')]
    .map(({id,value,checked})=>({id,value,checked}));
   appearance(()=>{
    settings();
    for(const {id,value,checked} of draft)Object.assign($(id),{value,checked});
+   $('sheetBody').closest('.sheet').scrollTop=sheetScroll;
    $('openAppearance').focus({preventScroll:true});
+   animateAppearanceRoute(-1);
   });
  };
  $('exportData').onclick=()=>Native.exportData();
@@ -176,7 +213,14 @@ $('startButton').onclick=()=>{if(data.timer.status==='running')command('pause');
 $('resetButton').onclick=()=>askEnd(true);$('finishButton').onclick=()=>askEnd(false);$('taskButton').onclick=editTask;
 $('presets').onclick=e=>{if(active())return;const b=e.target.closest('button');if(!b)return;if(b.dataset.min)configure(data.timer.mode,Number(b.dataset.min)*60);else showCustom();};
 $('settingsButton').onclick=settings;$('goalButton').onclick=settings;$('viewStats').onclick=()=>navigate('stats');$('addEvent').onclick=()=>editEvent();
-$('rangeTabs').onclick=e=>{const b=e.target.closest('[data-range]');if(!b)return;range=b.dataset.range;recordLimit=10;document.querySelectorAll('[data-range]').forEach(x=>x.classList.toggle('selected',x===b));lastStats='';render();};
+$('rangeTabs').onclick=e=>{
+ const button=e.target.closest('[data-range]');if(!button||button.dataset.range===range)return;
+ range=button.dataset.range;recordLimit=10;
+ $('rangeTabs').querySelectorAll('[data-range]').forEach(item=>{
+  item.classList.toggle('selected',item===button);item.setAttribute('aria-pressed',String(item===button));
+ });
+ lastStats='';render();
+};
 $('heatmap').onclick=e=>{const b=e.target.closest('[data-heat-day]');if(b&&window.showDayDetails)showDayDetails(b.dataset.heatDay);};
 $('moreRecords').onclick=()=>{recordLimit+=20;lastStats='';render();};
 $('closeSheet').onclick=closeSheet;$('sheetOverlay').onclick=e=>{if(e.target===$('sheetOverlay'))closeSheet();};
@@ -185,7 +229,7 @@ function scheduleRefresh(){
  clearTimeout(refreshTimer);
  if(document.hidden)return;
  // Running clocks follow native elapsed time; other views only need the next calendar minute.
- const delay=data?.timer.status==='running'?Math.max(50,1000-(data.timer.elapsedNow??data.timer.elapsed)%1000)+15:data?.audioActive?1000:60000-Date.now()%60000+20;
+ const delay=data?.timer.status==='running'?Math.max(50,1000-(data.timer.elapsedNow??data.timer.elapsed)%1000)+15:data?.mixer?.playing?1000:60000-Date.now()%60000+20;
  refreshTimer=setTimeout(()=>refresh(),delay);
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(refreshTimer);else refresh();});

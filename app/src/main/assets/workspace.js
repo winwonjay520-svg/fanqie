@@ -1,5 +1,5 @@
 'use strict';
-let workspaceView='tasks',taskFilter='open',workspaceKey='',workspaceHistory=null,workspaceTaskLimit=20,calendarMonth=localDay().slice(0,7);
+let workspaceView='tasks',taskFilter='open',workspaceKey='',workspaceHistory=null,workspaceTaskLimit=20,calendarMonth=localDay().slice(0,7),calendarDay='';
 let taskTotalsSource=null,taskTotalsMap=new Map();
 function taskTotals(){
  if(taskTotalsSource!==data.sessions){taskTotalsSource=data.sessions;taskTotalsMap=new Map();for(const s of data.sessions){if(!s.taskId)continue;const row=taskTotalsMap.get(s.taskId)||{seconds:0,pomos:0};row.seconds+=s.seconds;if(s.mode==='focus'&&s.completed)row.pomos++;taskTotalsMap.set(s.taskId,row);}}
@@ -9,12 +9,12 @@ function emptyWorkspace(title,description){return `<div class="glass workspace-e
 function renderWorkspace(){
  if(page!=='workspace'||!data.tasks)return;
  $('workspaceContent').dataset.view=workspaceView;
- const key=[data._workspaceRevision,data._historyRevision,historyClock,workspaceView,taskFilter,calendarMonth,workspaceTaskLimit,data.timer.taskId,data.timer.status].join('|');if(key===workspaceKey&&workspaceHistory===data.sessions)return;workspaceKey=key;workspaceHistory=data.sessions;
+ const key=[data._workspaceRevision,data._historyRevision,historyClock,workspaceView,taskFilter,calendarMonth,calendarDay,workspaceTaskLimit,data.timer.taskId,data.timer.status].join('|');if(key===workspaceKey&&workspaceHistory===data.sessions)return;workspaceKey=key;workspaceHistory=data.sessions;
  const week=LumiFeaturesData.week(data.sessions,localDay()),goal=data.planner.weekGoal,percent=Math.min(100,week.seconds/(goal*60)*100);
  $('workspaceOverview').innerHTML=`<div class="glass"><small>待完成任务</small><strong>${data.tasks.filter(t=>!t.done).length}<i> 项</i></strong></div><button class="glass" id="editWeekGoal"><small>本周积累 / 目标</small><strong>${Math.floor(week.seconds/60)}<i> / ${goal} 分钟</i></strong><div class="workspace-track"><i style="width:${percent}%"></i></div></button>`;
  $('editWeekGoal').onclick=editWeekGoal;
  document.querySelectorAll('[data-workspace-view]').forEach(b=>{b.classList.toggle('selected',b.dataset.workspaceView===workspaceView);b.setAttribute('aria-pressed',String(b.dataset.workspaceView===workspaceView));});
- $('workspaceFilters').hidden=workspaceView!=='tasks';$('addWorkspaceItem').textContent=workspaceView==='tasks'?'＋ 添加任务':'＋ 添加计划';
+ $('workspaceFilters').closest('.workspace-toolbar').hidden=workspaceView!=='tasks';$('addWorkspaceItem').textContent=workspaceView==='tasks'?'＋ 添加任务':'＋ 添加计划';
  document.querySelectorAll('[data-task-filter]').forEach(button=>{
   const selected=button.dataset.taskFilter===taskFilter;
   button.classList.toggle('selected',selected);
@@ -51,24 +51,53 @@ function renderWeekPlan(week){
  const days=['周一','周二','周三','周四','周五','周六','周日'];
  $('workspaceContent').innerHTML=`<div class="week-heading"><span>${week.start.slice(5)} — ${LumiFeaturesData.addDays(week.start,6).slice(5)}</span><button id="weekSummaryButton">本周小结 ↗</button></div>`+week.days.map((day,i)=>{const plans=data.planner.items.filter(p=>p.date===day.date);return `<article class="glass day-plan ${day.date===localDay()?'current-day':''}"><div class="day-plan-heading"><div><b>${days[i]}</b><span>${day.date.slice(5)}${day.date===localDay()?' · 今天':''}</span></div><button data-plan-date="${day.date}" aria-label="添加 ${day.date} 的计划">＋</button></div><p class="day-plan-total">实际专注 ${escapeHTML(durationLabel(day.seconds))} · 计划 ${plans.reduce((n,p)=>n+p.minutes,0)} 分钟</p>${plans.length?plans.map(p=>`<div class="plan-row"><input type="checkbox" aria-label="完成 ${escapeHTML(p.title)}" data-plan-toggle="${escapeHTML(p.id)}" ${p.done?'checked':''}><button data-plan-edit="${escapeHTML(p.id)}"><span class="${p.done?'done-text':''}">${escapeHTML(p.title)}</span><small>${p.minutes} 分钟 ↗</small></button></div>`).join(''):'<p class="plan-space">留白，也是一种安排</p>'}</article>`;}).join('');$('weekSummaryButton').onclick=showWeekSummary;
 }
-function editPlan(id,date=localDay()){
+function editPlan(id,date=localDay(),fromCalendar=false){
  const p=data.planner.items.find(p=>p.id===id)||{title:'',date,minutes:30,done:false};sheet(id?'调整这一小步':'给一天加个计划',`<label class="form-label" for="planTitle">计划内容</label><input class="field" id="planTitle" maxlength="80"><div class="field-row"><div><label class="form-label" for="planDate">日期</label><input class="field" id="planDate" type="date" min="1900-01-01" max="2200-12-31"></div><div><label class="form-label" for="planMinutes">预计分钟</label><input class="field" id="planMinutes" type="number" min="1" max="1440"></div></div><p class="error-text" id="formError"></p><button class="primary" id="savePlan">保存计划</button>${id?'<button class="text-button danger" id="deletePlan">删除计划</button>':''}`);
- $('planTitle').value=p.title;$('planDate').value=p.date;$('planMinutes').value=p.minutes;$('savePlan').onclick=()=>{const value={...p,title:$('planTitle').value.trim(),date:$('planDate').value,minutes:Number($('planMinutes').value)};if(!value.title||!value.date||!$('planDate').checkValidity()||!Number.isInteger(value.minutes)||value.minutes<1||value.minutes>1440){$('formError').textContent='请填写内容、日期及 1–1440 分钟';return;}if(id)value.id=id;if(command('planSave',{value})){closeSheet();toast('计划已保存');}};
+ $('planTitle').value=p.title;$('planDate').value=p.date;$('planMinutes').value=p.minutes;$('savePlan').onclick=()=>{
+  const value={...p,title:$('planTitle').value.trim(),date:$('planDate').value,minutes:Number($('planMinutes').value)};
+  if(!value.title||!value.date||!$('planDate').checkValidity()||!Number.isInteger(value.minutes)||value.minutes<1||value.minutes>1440){$('formError').textContent='请填写内容、日期及 1–1440 分钟';return;}
+  if(id)value.id=id;
+  if(!command('planSave',{value}))return;
+  if(fromCalendar){selectStudyDate(value.date);showStudyDay(value.date);}else closeSheet();
+  toast('计划已保存');
+ };
  if(id)$('deletePlan').onclick=()=>confirmWorkspaceDelete('删除这项计划？','这不会删除专注记录。',()=>command('planDelete',{id}));
 }
 function renderStudyCalendar(){
- const history=historyIndex();$('workspaceContent').innerHTML=`<div class="glass study-calendar"><div class="calendar-heading"><button id="previousMonth" aria-label="上个月">‹</button><h3>${calendarMonth.replace('-',' 年 ')} 月</h3><button id="nextMonth" aria-label="下个月">›</button></div><div class="calendar-weekdays">${['一','二','三','四','五','六','日'].map(d=>`<span>${d}</span>`).join('')}</div><div class="calendar-grid">${LumiFeaturesData.calendar(calendarMonth).map(d=>{const sec=history.days.get(d.date)?.seconds||0,plans=data.planner.items.some(p=>p.date===d.date);return `<button data-study-day="${d.date}" class="${!d.inMonth?'outside-month':''} ${d.date===localDay()?'calendar-today':''}" style="--study-opacity:${sec?Math.min(.7,.15+sec/14400):0}"><b>${Number(d.date.slice(8))}</b><small>${sec?Math.floor(sec/60)+'分':plans?'有计划':'·'}</small></button>`;}).join('')}</div><p class="calendar-note">颜色记录实际专注 · 点击日期查看记录与计划</p></div><button class="text-button" id="calendarToday">回到本月</button>`;
- function move(delta){const d=new Date(calendarMonth+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+delta);const month=d.toISOString().slice(0,7);if(month<'1900-01'||month>'2200-12')return;calendarMonth=month;workspaceKey='';renderWorkspace();}
- $('previousMonth').onclick=()=>move(-1);$('nextMonth').onclick=()=>move(1);$('calendarToday').onclick=()=>{calendarMonth=localDay().slice(0,7);workspaceKey='';renderWorkspace();};
+ const history=historyIndex();$('workspaceContent').innerHTML=`<div class="glass study-calendar"><div class="calendar-heading"><button id="previousMonth" aria-label="上个月">‹</button><h3>${calendarMonth.replace('-',' 年 ')} 月</h3><button id="nextMonth" aria-label="下个月">›</button></div><div class="calendar-weekdays">${['一','二','三','四','五','六','日'].map(d=>`<span>${d}</span>`).join('')}</div><div class="calendar-grid">${LumiFeaturesData.calendar(calendarMonth).map(d=>{const sec=history.days.get(d.date)?.seconds||0,plans=data.planner.items.some(p=>p.date===d.date);return `<button data-study-day="${d.date}" aria-pressed="${d.date===calendarDay}" class="${!d.inMonth?'outside-month':''} ${d.date===localDay()?'calendar-today':''}" style="--study-opacity:${sec?Math.min(.7,.15+sec/14400):0}"><b>${Number(d.date.slice(8))}</b><small>${sec?Math.floor(sec/60)+'分':plans?'有计划':'·'}</small></button>`;}).join('')}</div><p class="calendar-note">颜色记录实际专注 · 点击日期查看记录与计划</p></div><button class="text-button" id="calendarToday">回到本月</button>`;
+ function move(delta){const d=new Date(calendarMonth+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+delta);const month=d.toISOString().slice(0,7);if(month<'1900-01'||month>'2200-12')return;calendarMonth=month;calendarDay='';renderWorkspace();}
+ $('previousMonth').onclick=()=>move(-1);$('nextMonth').onclick=()=>move(1);$('calendarToday').onclick=()=>{calendarMonth=localDay().slice(0,7);calendarDay='';renderWorkspace();};
 }
 function showStudyDay(day){
- const sessions=historyIndex().days.get(day)?.sessions||[],plans=data.planner.items.filter(p=>p.date===day);sheet(day+' 的安排',`<div class="detail-summary"><strong>${escapeHTML(durationLabel(sessions.reduce((n,s)=>n+s.seconds,0)))}</strong><span>${sessions.length} 次实际专注 · ${plans.filter(p=>p.done).length} / ${plans.length} 项计划完成</span></div>${plans.map(p=>`<div class="detail-record"><b>${p.done?'✓ ':''}${escapeHTML(p.title)}</b><span>${p.minutes} 分钟</span></div>`).join('')}${detailRecords(sessions)}<button class="primary" id="addDayPlan">添加这一天的计划</button>`);$('addDayPlan').onclick=()=>editPlan(null,day);
+ const sessions=historyIndex().days.get(day)?.sessions||[],plans=data.planner.items.filter(p=>p.date===day);sheet(day+' 的安排',`<div class="detail-summary"><strong>${escapeHTML(durationLabel(sessions.reduce((n,s)=>n+s.seconds,0)))}</strong><span>${sessions.length} 次实际专注 · ${plans.filter(p=>p.done).length} / ${plans.length} 项计划完成</span></div>${plans.map(p=>`<button type="button" class="detail-record study-plan-edit" data-edit-study-plan="${escapeHTML(p.id)}"><b>${p.done?'✓ ':''}${escapeHTML(p.title)}</b><span>${p.minutes} 分钟 ↗</span></button>`).join('')}${detailRecords(sessions)}<button class="primary" id="addDayPlan">添加这一天的计划</button>`);$('addDayPlan').onclick=()=>editPlan(null,day,true);
+ $('sheetBody').querySelectorAll('[data-edit-study-plan]').forEach(button=>{button.onclick=()=>editPlan(button.dataset.editStudyPlan,day,true);});
 }
-$('workspaceTabs').onclick=e=>{const b=e.target.closest('[data-workspace-view]');if(!b)return;workspaceView=b.dataset.workspaceView;workspaceKey='';renderWorkspace();};
-$('workspaceFilters').onclick=e=>{const b=e.target.closest('[data-task-filter]');if(!b)return;taskFilter=b.dataset.taskFilter;workspaceTaskLimit=20;workspaceKey='';renderWorkspace();};
-$('addWorkspaceItem').onclick=()=>workspaceView==='tasks'?editTaskForm():editPlan();
+function selectStudyDate(day){calendarDay=day;calendarMonth=day.slice(0,7);renderWorkspace();}
+$('workspaceTabs').onclick=e=>{const b=e.target.closest('[data-workspace-view]');if(!b||b.dataset.workspaceView===workspaceView)return;workspaceView=b.dataset.workspaceView;renderWorkspace();};
+$('workspaceFilters').onclick=e=>{const b=e.target.closest('[data-task-filter]');if(!b||b.dataset.taskFilter===taskFilter)return;taskFilter=b.dataset.taskFilter;workspaceTaskLimit=20;renderWorkspace();};
+$('addWorkspaceItem').onclick=()=>{
+ if(workspaceView==='tasks'){editTaskForm();return;}
+ if(workspaceView==='week'){editPlan();return;}
+ const today=localDay(),day=calendarDay||(today.startsWith(calendarMonth)?today:calendarMonth+'-01');
+ editPlan(null,day);
+};
 $('workspaceContent').onclick=e=>{
  const b=e.target.closest('[data-task-edit],[data-task-start],[data-task-toggle],[data-plan-date],[data-plan-edit],[data-study-day]');if(!b)return;
- if(b.dataset.taskEdit)editTaskForm(b.dataset.taskEdit);else if(b.dataset.taskStart)openTodoSetup(b.dataset.taskStart);else if(b.dataset.taskToggle){const t=data.tasks.find(t=>t.id===b.dataset.taskToggle);if(t)command('taskSave',{value:{...t,done:!t.done}});}else if(b.dataset.planDate)editPlan(null,b.dataset.planDate);else if(b.dataset.planEdit)editPlan(b.dataset.planEdit);else if(b.dataset.studyDay)showStudyDay(b.dataset.studyDay);
+ if(b.dataset.taskEdit)editTaskForm(b.dataset.taskEdit);else if(b.dataset.taskStart)openTodoSetup(b.dataset.taskStart,false,false,b);else if(b.dataset.taskToggle){const t=data.tasks.find(t=>t.id===b.dataset.taskToggle);if(t&&command('taskSave',{value:{...t,done:!t.done}})){
+  const next=$('workspaceContent').querySelector(`[data-task-toggle="${CSS.escape(t.id)}"]`)||$('workspaceFilters').querySelector('.selected');
+  next?.focus({preventScroll:true});toast(t.done?'任务已恢复':'任务已完成');
+ }}else if(b.dataset.planDate)editPlan(null,b.dataset.planDate);else if(b.dataset.planEdit)editPlan(b.dataset.planEdit);else if(b.dataset.studyDay){
+  const day=b.dataset.studyDay;
+  if(day<'1900-01-01'||day>'2200-12-31')return;
+  selectStudyDate(day);showStudyDay(day);
+ }
 };
-$('workspaceContent').onchange=e=>{const b=e.target;if(b.dataset.subtask){const t=data.tasks.find(t=>t.id===b.dataset.parent);if(t)command('taskSave',{value:{...t,subtasks:t.subtasks.map(s=>s.id===b.dataset.subtask?{...s,done:b.checked}:s)}});}else if(b.dataset.planToggle){const p=data.planner.items.find(p=>p.id===b.dataset.planToggle);if(p)command('planSave',{value:{...p,done:b.checked}});}};
+$('workspaceContent').onchange=e=>{const b=e.target;if(b.dataset.subtask){const t=data.tasks.find(t=>t.id===b.dataset.parent);if(t)command('taskSave',{value:{...t,subtasks:t.subtasks.map(s=>s.id===b.dataset.subtask?{...s,done:b.checked}:s)}});}else if(b.dataset.planToggle){
+ const p=data.planner.items.find(p=>p.id===b.dataset.planToggle);
+ if(!p)return;
+ const done=b.checked;
+ if(command('planSave',{value:{...p,done}})){
+  $('workspaceContent').querySelector(`[data-plan-toggle="${CSS.escape(p.id)}"]`)?.focus({preventScroll:true});
+  toast(done?'计划已完成':'计划已恢复');
+ }else b.checked=p.done;
+}};

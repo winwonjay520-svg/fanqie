@@ -12,7 +12,9 @@ final class WorkspaceFeatures {
         if(!d.has("tasks"))d.put("tasks",new JSONArray());
         if(!d.has("planner"))d.put("planner",new JSONObject().put("weekGoal",600).put("items",new JSONArray()));
         if(!d.has("workflow"))d.put("workflow",new JSONObject().put("focus",1500).put("short",300).put("long",900).put("rounds",4).put("auto",false));
-        if(!d.has("mixer"))d.put("mixer",new JSONObject().put("rain",35).put("forest",0).put("cafe",0).put("playing",false).put("followTimer",true));
+        JSONObject sound=d.optJSONObject("mixer");
+        if(sound==null)d.put("mixer",mixer(new JSONObject()));
+        else if(sound.has("followTimer"))d.put("mixer",mixer(sound).put("playing",false));
         if(!d.has("preferences"))d.put("preferences",new JSONObject().put("clockStyle","digital").put("clockFace","timer"));
         if(!d.has("_workspaceRevision"))d.put("_workspaceRevision",0);
     }
@@ -46,7 +48,11 @@ final class WorkspaceFeatures {
         return new JSONObject().put("focus",number(input,"focus",1,86400)).put("short",number(input,"short",1,86400)).put("long",number(input,"long",1,86400)).put("rounds",number(input,"rounds",1,12)).put("auto",input.optBoolean("auto"));
     }
     static JSONObject mixer(JSONObject input) throws JSONException {
-        return new JSONObject().put("rain",number(input,"rain",0,100)).put("forest",number(input,"forest",0,100)).put("cafe",number(input,"cafe",0,100)).put("playing",input.optBoolean("playing")).put("followTimer",input.optBoolean("followTimer",true));
+        String track = input.optString("noiseTrack", "");
+        if (!track.isEmpty() && AmbientService.assetName(track)==null) throw new IllegalArgumentException("无效的背景噪声");
+        int noise = input.has("noise") ? number(input,"noise",0,100) : 0;
+        return new JSONObject().put("noise",track.isEmpty()?0:noise).put("noiseTrack",track)
+                .put("playing",!track.isEmpty()&&noise>0&&input.optBoolean("playing"));
     }
     static JSONObject find(JSONArray rows,String id) throws JSONException {for(int i=0;i<rows.length();i++)if(rows.getJSONObject(i).optString("id").equals(id))return rows.getJSONObject(i);return null;}
     private static void upsert(JSONArray rows,JSONObject row,int limit) throws JSONException {

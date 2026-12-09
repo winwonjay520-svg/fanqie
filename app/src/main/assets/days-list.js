@@ -49,7 +49,7 @@ function renderEvents() {
 
 $('eventsPage').addEventListener('click', event => {
   const button = event.target.closest('[data-day-id]');
-  if (button) window.openDayDetail(button.dataset.dayId);
+  if (button) window.openDayDetail(button.dataset.dayId,button);
 });
 $('importEvents').onclick = () => Native.chooseEventImport();
 $('manageDayPin').onclick = () => {

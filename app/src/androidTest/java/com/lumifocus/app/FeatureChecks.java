@@ -99,13 +99,19 @@ final class FeatureChecks {
         check(new JSONObject(store.command("{\"action\":\"workflowSave\",\"value\":{\"focus\":0,\"short\":1,\"long\":1,\"rounds\":13}}" )).has("error"),"Workflow rejects invalid durations and round limits");
     }
     private void soundChecks() throws Exception{
-        for(int channel=0;channel<3;channel++){AmbientEngine engine=new AmbientEngine();int[] levels={0,0,0};levels[channel]=70;engine.levels(levels);short[] pcm=engine.samples(4096);long energy=0;for(short sample:pcm)energy+=Math.abs((int)sample);check(energy>0,"Soundscape channel "+channel+" produces actual bounded PCM");engine.close();}
-        AmbientEngine silent=new AmbientEngine();silent.levels(new int[]{0,0,0});boolean zero=true;for(short sample:silent.samples(1024))zero&=sample==0;check(zero,"Zero mixer volumes produce silence");silent.close();
-        ui("showSounds();$('sound-rain').value=30;$('sound-forest').value=20;$('sound-cafe').value=10;$('soundPreview').click()");await("ambient playback",5000,AmbientService::active);
-        check(!state().getJSONObject("mixer").getBoolean("followTimer")&&Arrays.equals(store.audioMix(),new int[]{30,20,10}),"Independent preview starts a native media foreground service with mixed volumes");shot("sounds-2.0");
-        ui("$('soundMaster').click()");await("ambient stop",5000,()->!AmbientService.active());check(!state().getJSONObject("mixer").getBoolean("playing"),"Stopping sounds releases playback and persists the stopped preference");
-        ui("closeSheet();command('mixerSave',{value:{rain:20,forest:0,cafe:0,playing:true,followTimer:true}});configure('down',2);command('start')");await("follow timer audio",4000,AmbientService::active);check(store.running(),"Follow-timer mode starts sounds when focus starts");
-        await("follow timer completion",5000,()->!store.running());await("follow timer silence",4000,()->!AmbientService.active());check(!store.audioWanted(),"Follow-timer mode stops actual playback when focus ends");ui("refresh();closeSheet();command('mixerSave',{value:{rain:20,forest:0,cafe:0,playing:false,followTimer:true}});command('reset')");
+        ui("showMusic()");
+        for(String track:new String[]{"balanced","bright","dark"}){
+            try(android.content.res.AssetFileDescriptor file=context.getAssets().openFd(AmbientService.assetName(track))){
+                check(file.getLength()>1_000_000,"Original "+track+" track is bundled for offline playback");
+            }
+            ui("document.querySelector('[data-music-track="+track+"]').click()");
+            await("ambient playback "+track,5000,()->track.equals(AmbientService.activeTrack()));
+            check(track.equals(state().getJSONObject("mixer").getString("noiseTrack")),"Only the selected "+track+" track is active");
+        }
+        shot("sounds-2.0");
+        ui("$('musicStop').click()");await("ambient stop",5000,()->!AmbientService.active());
+        check(store.playingSound()==null,"Stopping sounds releases playback and stores the stopped preference");
+        ui("closeSheet();command('reset')");
     }
     private void widgetChecks() throws Exception{
         ui("configure('focus',60)");final View[] widget=new View[1];test.runOnMainSync(()->{try{widget[0]=FocusWidget.views(context).apply(context,new FrameLayout(context));}catch(Exception e){throw new RuntimeException(e);}});

@@ -125,6 +125,12 @@ async function exercise(browser, width, height) {
     'the capsule returns to its resting width and height');
   };
   const chosen = () => nav.locator('[aria-current=page]').getAttribute('data-page');
+  async function assertSingleAccent(index) {
+   const colors=await buttons.evaluateAll(items=>items.map(item=>getComputedStyle(item).color));
+   const inactive=colors.filter((_,i)=>i!==index);
+   assert.equal(new Set(inactive).size,1,'all tabs outside the lens use the same neutral ink');
+   assert.notEqual(colors[index],inactive[0],'the tab under the lens alone receives the accent');
+  }
   const vertical = Math.abs(centers[3].y - centers[0].y) > Math.abs(centers[3].x - centers[0].x);
   assert.equal(vertical, width >= 900 && height >= 560);
   const rail = await nav.boundingBox();
@@ -160,6 +166,7 @@ async function exercise(browser, width, height) {
   await tab.waitForFunction(() => document.querySelector('.nav-capsule').style.getPropertyValue('--nav-drag-index') !== '');
   assert.deepEqual(await state(), ['workspace', 2], 'drag previews without rendering the destination');
   assert.equal(await chosen(), 'workspace', 'screen readers keep the committed destination during preview');
+  await assertSingleAccent(2);
   assert.equal(await nav.locator('.nav-capsule').evaluate(el => el.style.getPropertyValue('--lens-stretch')), '', 'reduced motion suppresses stretching');
   const mid = {x: (centers[2].x * 3 + centers[3].x) / 4, y: (centers[2].y * 3 + centers[3].y) / 4};
   await touch('touchMove', mid);
@@ -175,12 +182,14 @@ async function exercise(browser, width, height) {
   await touch('touchEnd');
   assert.deepEqual(await state(), ['stats', 3], 'release commits once without another haptic');
   assert.equal(await chosen(), 'stats');
+  await assertSingleAccent(3);
 
   await touch('touchStart', centers[3]);
   await touch('touchMove', centers[2]);
   await touch('touchCancel');
   assert.deepEqual(await state(), ['stats', 4], 'native cancellation restores the current page');
   assert.equal(await nav.locator('.nav-preview').count(), 0);
+  await assertSingleAccent(3);
   await touch('touchStart', centers[3]);
   await touch('touchMove', centers[2]);
   const outside = {...centers[2]};
@@ -230,6 +239,7 @@ async function exercise(browser, width, height) {
   assert(Math.abs(gap(gliding.at(-1))) < 3, 'the enlarged lens catches up promptly');
   const arrivingIcon = buttons.nth(1).locator('[data-icon]');
   await assertUntintedLens();
+  await assertSingleAccent(1);
   assert(await arrivingIcon.locator('.nav-stroke').evaluate(path =>
    path.getAnimations().some(a=>a.effect.getKeyframes().some(f=>f.strokeDashoffset))),
    'the check mark draws on the icon during drag, before committing the page');

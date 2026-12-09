@@ -96,7 +96,7 @@ async function check(browser, profile, width, height) {
   await back();
   assert(await visible('#dayDetail') && !(await visible('#sheetOverlay')));
   await back();
-  assert(!(await visible('#dayDetail')));
+  await page.locator('#dayDetail').waitFor({state:'hidden'});
   assert.equal(await page.locator('.day-feature').getAttribute('data-day-id'), 'weekly');
   await click('.day-feature');
   await page.clock.setFixedTime(new Date('2028-06-11T00:03:00+08:00'));

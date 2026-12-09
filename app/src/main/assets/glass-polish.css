@@ -39,7 +39,7 @@ body.liquid {
 body.liquid[data-material=soft] {
   --pane-filter: blur(17px) saturate(1.04);
 }
-body.photo-background :is(.todo-heading,.todo-setup-heading,#todoSetup>.heading-row) {
+body.photo-background :is(.todo-heading,.todo-setup-heading) {
   border-radius: 18px;
   background: rgba(var(--pane-tint), .90);
   padding: 9px 14px;
@@ -84,8 +84,7 @@ body.photo-background #todoWorkflow {
   }
   /* Text headings over a custom photo also need a local veil, including
      the list and draft routes whose headings sit outside the page cards. */
-  body.photo-background.liquid:not([data-material=eco]) :is(.todo-heading,.todo-setup-heading,
-        #todoSetup>.heading-row,#todoWorkflow) {
+  body.photo-background.liquid:not([data-material=eco]) :is(.todo-heading,.todo-setup-heading,#todoWorkflow) {
     background: rgba(var(--pane-tint), var(--pane-fill));
   }
   #focusScene[data-background=photo][data-liquid=true]:not([data-material=eco]) :is(.scene-glass,.scene-dial) {
@@ -129,7 +128,7 @@ body.liquid:is([data-wallpaper=white],[data-wallpaper=black]):not([data-material
   border-color: var(--pane-line);
   box-shadow: var(--pane-depth);
 }
-body.liquid:is([data-wallpaper=white],[data-wallpaper=black]):not([data-material=eco]) .sheet {
+body.liquid:is([data-wallpaper=white],[data-wallpaper=black]):not([data-material=eco]) .sheet-overlay .sheet {
   background-color: rgba(var(--dock-tint), .95);
 }
 body.liquid:is([data-wallpaper=white],[data-wallpaper=black]):not([data-material=eco])

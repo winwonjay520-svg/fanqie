@@ -42,10 +42,19 @@ public final class Store {
     public synchronized boolean navigationHapticsEnabled() {
         return data.optJSONObject("settings").optBoolean("navigationHaptics", true);
     }
-    public synchronized boolean audioWanted() {
-        JSONObject m=data.optJSONObject("mixer");return m.optBoolean("playing")&&(!m.optBoolean("followTimer",true)||(running()&&!data.optJSONObject("timer").optString("mode").equals("break")))&&(m.optInt("rain")+m.optInt("forest")+m.optInt("cafe")>0);
+    record Sound(String track, int volume) {}
+    synchronized Sound playingSound() {
+        JSONObject mixer=data.optJSONObject("mixer");
+        String track=mixer.optString("noiseTrack");
+        int volume=mixer.optInt("noise");
+        return mixer.optBoolean("playing")&&volume>0&&AmbientService.assetName(track)!=null?new Sound(track,volume):null;
     }
-    public synchronized int[] audioMix() {JSONObject m=data.optJSONObject("mixer");return new int[]{m.optInt("rain"),m.optInt("forest"),m.optInt("cafe")};}
+    synchronized void stopSound(String playingTrack) {
+        JSONObject mixer=data.optJSONObject("mixer");
+        if (!mixer.optBoolean("playing") || (playingTrack!=null&&!playingTrack.equals(mixer.optString("noiseTrack")))) return;
+        try { mixer.put("playing",false);save(); }
+        catch (JSONException e) { throw new IllegalStateException(e); }
+    }
     public synchronized void restore(JSONObject validated) throws JSONException {
         if(running()||data.getJSONObject("timer").optString("status").equals("paused"))throw new IllegalStateException("请先结束当前计时，再恢复备份");
         JSONObject next=new JSONObject(validated.toString());
@@ -74,7 +83,7 @@ public final class Store {
 
     public synchronized String poll(long knownRevision) {
         if(knownRevision!=data.optLong("_revision"))return snapshot();
-        try {return new JSONObject().put("_revision",knownRevision).put("timer",new JSONObject(data.getJSONObject("timer").toString()).put("elapsedNow",elapsed())).put("audioActive",AmbientService.active()).put("appearance",WallpaperStore.state(context)).toString();}
+        try {return new JSONObject().put("_revision",knownRevision).put("timer",new JSONObject(data.getJSONObject("timer").toString()).put("elapsedNow",elapsed())).put("audioActive",AmbientService.active()).put("audioTrack",AmbientService.activeTrack()).put("appearance",WallpaperStore.state(context)).toString();}
         catch(JSONException e){throw new IllegalStateException(e);}
     }
     public synchronized long elapsed() {
@@ -158,7 +167,7 @@ public final class Store {
         data.put("timer",timer);if(flow.getBoolean("auto"))start(timer);
     }
     public synchronized String snapshot() {
-        try { JSONObject result = new JSONObject(data.toString()); result.getJSONObject("timer").put("elapsedNow", elapsed()); result.put("appearance",WallpaperStore.state(context)).put("audioActive",AmbientService.active()); return result.toString(); }
+        try { JSONObject result = new JSONObject(data.toString()); result.getJSONObject("timer").put("elapsedNow", elapsed()); result.put("appearance",WallpaperStore.state(context)).put("audioActive",AmbientService.active()).put("audioTrack",AmbientService.activeTrack()); return result.toString(); }
         catch (JSONException e) { throw new IllegalStateException(e); }
     }
     public synchronized String command(String raw) {

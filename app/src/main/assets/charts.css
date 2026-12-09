@@ -10,6 +10,8 @@
 .line-stroke{fill:none;stroke:#819fbc;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 .line-point{fill:#ffffff;stroke:#819fbc;stroke-width:2;cursor:pointer;outline:none}
 .line-point:focus-visible{stroke:#3f6e90;stroke-width:4}
+.line-hit-area{cursor:pointer}
+.line-chart .line-axis{pointer-events:none}
 .donut-card,.hour-card{padding:20px;border-radius:25px;margin-top:15px}
 .donut-card .section-title,.hour-card .section-title{margin:0 0 16px}
 .task-donut{position:relative;width:190px;height:190px;margin:3px auto 13px}

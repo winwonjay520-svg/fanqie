@@ -1,5 +1,6 @@
 body.day-detail-open { overflow: hidden; }
 #dayDetail[hidden] { display: none; }
+#dayDetail.closing { pointer-events: none; }
 #dayDetail {
  --day-blue: #0087ca;
  --day-paper: #fffefa;
@@ -169,6 +170,20 @@ body.liquid:not([data-material="eco"]) #dayDetail[data-background="app"] button 
 .day-backdrop-options [data-day-background="wood"] i { background: #e6b86f url("day-wood.webp") center / 200px auto; }
 .day-backdrop-options [data-day-background="app"] i { background: var(--wallpaper-image) center var(--wallpaper-position,50%) / cover; }
 .day-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width:699px) and (orientation:portrait) {
+ .day-detail-toolbar { padding-block: 6px; }
+ .day-detail-stage { gap: 12px; padding-block: 8px 16px; }
+ .day-detail-value { height: min(49vw,34dvh); min-height: 96px; }
+ .day-detail-date { padding-block: .7em; }
+ .day-detail-actions {
+  position: sticky;
+  bottom: 6px;
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  padding-block: 4px;
+ }
+ #dayDetail .day-detail-actions button { flex-direction: column; min-width: 0; min-height: 52px; font-size: 11px; padding-inline: 2px; }
+}
 @media (max-width:380px) {
  .day-detail-stage { padding-inline: 14px; }
  #dayDetail .day-detail-actions button { padding-inline: 5px; gap: 3px; font-size: 12px; }
