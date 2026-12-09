@@ -124,7 +124,6 @@ body.immersive .app{padding:0 24px;max-width:700px}
  #todoHome .todo-free-icon{width:44px;height:44px;font-size:30px}
  #todoHome .todo-free-action{flex-shrink:1}
  #referenceStatsTop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
- #referenceStatsTop .stats-appearance-tools{grid-column:1/-1;margin:0}
  #referenceStatsTop :is(.reference-total,.reference-day){margin:0;min-width:0}
  #statsPage .stats-tabs{max-width:none;margin-top:18px}
  #statsPage .stats-grid{align-items:stretch}

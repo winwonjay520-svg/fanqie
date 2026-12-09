@@ -1,0 +1,66 @@
+#holdDeleteBar {
+  position: fixed;
+  z-index: 27;
+  left: 50%;
+  bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+  width: min(520px, calc(100vw - 28px));
+  min-height: 58px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px 8px 16px;
+  transform: translateX(-50%);
+  border: 1px solid var(--ui-line, var(--line, #ffffff66));
+  border-radius: 22px;
+  background: var(--solid-pane, rgba(var(--glass-tint, 255,255,255), .88));
+  color: var(--ink, #26323a);
+  box-shadow: 0 10px 34px #15283a26, inset 0 1px 0 #ffffff88;
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+}
+#holdDeleteBar[hidden] { display: none; }
+#holdDeleteBar[data-in-sheet="true"] { z-index: 45; top: calc(env(safe-area-inset-top, 0px) + 12px); bottom: auto; }
+#holdDeleteStatus { flex: 1; min-width: 0; font-size: 13px; font-weight: 550; }
+#holdDeleteBar button { min-height: 40px; padding: 0 15px; border-radius: 15px; white-space: nowrap; }
+#holdDeleteCancel { color: var(--sub, #74818a); }
+#holdDeleteConfirm { background: #b95353; color: #fff; box-shadow: 0 3px 10px #983a3a26; }
+.hold-delete-indicator {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 9px;
+  width: 23px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 1px solid #ffffffa8;
+  border-radius: 50%;
+  background: var(--palette-accent, #5489bd);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0;
+  transform: scale(.72);
+  pointer-events: none;
+  transition: opacity .18s ease, transform .24s cubic-bezier(.2,.8,.25,1);
+}
+[data-hold-selected="true"] { outline: 2px solid var(--palette-accent, #5489bd) !important; outline-offset: 2px; }
+[data-hold-selected="true"] > .hold-delete-indicator { opacity: 1; transform: scale(1); }
+.task-card[data-hold-selected="true"] .task-edit,
+.todo-card[data-hold-selected="true"] .todo-card-edit { visibility: hidden; }
+.plan-row[data-hold-type="plan"] { position: relative; }
+.day-feature { position: relative; }
+.plan-row[data-hold-type="plan"] > .hold-delete-indicator { top: 50%; right: 4px; transform: translateY(-50%) scale(.72); }
+.plan-row[data-hold-type="plan"][data-hold-selected="true"] > .hold-delete-indicator { transform: translateY(-50%) scale(1); }
+.detail-record[data-hold-type="plan"] { position: relative; }
+.detail-record[data-hold-type="plan"] > .hold-delete-indicator { top: 50%; right: 8px; transform: translateY(-50%) scale(.72); }
+.detail-record[data-hold-type="plan"][data-hold-selected="true"] > .hold-delete-indicator { transform: translateY(-50%) scale(1); }
+.day-row { position: relative; }
+.day-row > .hold-delete-indicator { top: 50%; left: 8px; right: auto; transform: translateY(-50%) scale(.72); }
+.day-row[data-hold-selected="true"] > .hold-delete-indicator { transform: translateY(-50%) scale(1); }
+@media(prefers-reduced-motion:reduce) {
+  #holdDeleteBar, .hold-delete-indicator { transition: none; }
+}

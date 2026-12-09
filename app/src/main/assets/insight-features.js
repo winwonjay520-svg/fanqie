@@ -22,7 +22,7 @@ function buildStatsImage(){
  card(60,515,960,425);text('本周的轨迹',100,575,32);text(comparisonText(week),100,620,24,'#8296a3');const max=Math.max(60,...week.days.map(d=>d.seconds));
  week.days.forEach((d,i)=>{const x=110+i*125,h=d.seconds/max*190;ctx.fillStyle='#eaf0f4';ctx.fillRect(x,670,64,190);if(h>0){ctx.fillStyle='#89aabd';ctx.fillRect(x,860-h,64,h);}text(['一','二','三','四','五','六','日'][i],x+17,903,23,'#8296a3',40);});
  card(60,970,960,425);text('时间的方向 · 标签',100,1030,32);if(tags.length){const maxTag=tags[0].seconds;tags.forEach((t,i)=>{const y=1085+i*56;text(t.name,100,y,24,'#496577',460);text(durationLabel(t.seconds),640,y,23,'#8296a3',320);ctx.fillStyle='#e9f0f4';ctx.fillRect(100,y+14,850,5);ctx.fillStyle='#9cb9c4';ctx.fillRect(100,y+14,850*t.seconds/maxTag,5);});}else text('从一次专注开始，积累会慢慢发生。',100,1150,28,'#8296a3');
- text('小小的坚持，也值得被看见。',72,1460,28);text('番茄 2.9.21 · '+new Date().toLocaleString('zh-CN'),72,1510,21,'#8296a3');return canvas;
+ text('小小的坚持，也值得被看见。',72,1460,28);text('番茄 2.9.22 · '+new Date().toLocaleString('zh-CN'),72,1510,21,'#8296a3');return canvas;
 }
 function showBackupPanel(){
  sheet('把积累好好保存',`<p class="sheet-description">完整备份包含专注记录、任务、计划、心情、设置和照片背景，可在另一台设备恢复。</p><button class="primary" id="exportFullBackup">导出完整 ZIP 备份</button><button class="text-button" id="importFullBackup" ${active()?'disabled':''}>选择备份并预览恢复</button><button class="text-button" id="exportLegacyJson">导出 JSON 数据归档</button><p id="backupError" class="error-text"></p><p class="sheet-footer">恢复会替换当前数据；正在计时或暂停时，请先结束。<br>备份中的运行计时恢复为暂停，环境声音保持停止。<br>JSON 归档不包含照片；完整备份建议选择 ZIP。</p>`);

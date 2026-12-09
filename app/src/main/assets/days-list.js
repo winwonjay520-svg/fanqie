@@ -27,17 +27,18 @@ function renderEvents() {
   if (featured) {
     const isPinned = featured.id === data.pinnedEventId;
     const dateSize = String(Math.abs(featured.days)).length;
-    hero.innerHTML = `<button type="button" class="glass day-feature" data-day-id="${escapeHTML(featured.id)}">
+    hero.innerHTML = `<button type="button" class="glass day-feature" data-day-id="${escapeHTML(featured.id)}" data-hold-type="event" data-hold-id="${escapeHTML(featured.id)}">
       <span class="day-feature-copy">
         <small class="day-feature-label">${isPinned ? '已置顶' : featured.days >= 0 ? '即将到来' : '最近过去'}</small>
         <strong>${escapeHTML(featured.title)}<span class="day-relation">${featured.relation}</span></strong>
         <small class="day-feature-date">目标日 · ${escapeHTML(featured.fullDate)}</small>
       </span>
       <span class="day-feature-count" data-digits="${dateSize}"><b>${Math.abs(featured.days)}</b><span lang="en" aria-label="天">Days</span></span>
+      <span class="hold-delete-indicator" aria-hidden="true">✓</span>
     </button>`;
-    list.innerHTML = items.map(item => `<button type="button" class="day-row" data-day-id="${escapeHTML(item.id)}" data-day-color="${escapeHTML(item.color)}">
+    list.innerHTML = items.map(item => `<button type="button" class="day-row" data-day-id="${escapeHTML(item.id)}" data-day-color="${escapeHTML(item.color)}" data-hold-type="event" data-hold-id="${escapeHTML(item.id)}">
       <span class="day-name">${escapeHTML(item.title)}<span class="day-relation">${item.relation}</span></span>
-      <b class="day-number">${Math.abs(item.days)}</b><span class="day-unit">天</span>
+      <b class="day-number">${Math.abs(item.days)}</b><span class="day-unit">天</span><span class="hold-delete-indicator" aria-hidden="true">✓</span>
     </button>`).join('');
   } else {
     hero.replaceChildren();

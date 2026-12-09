@@ -20,7 +20,7 @@ function todoCard(task,progress){
  const mode=task.timerMode||'focus',duration=task.duration||data.settings.focus*60;
  const minutes=Math.floor(duration/60)+(duration%60?' 分 '+duration%60+' 秒':' 分钟');
  const id=escapeHTML(task.id),title=escapeHTML(task.title),numbered=/^\d{1,2}$/.test(String(task.title||'').trim());
- return `<article class="todo-card" data-auto-cover="${cover==='auto'}" data-cover="${cover}" data-numbered="${numbered}" ${image?`style="--todo-cover:${image}"`:''}>
+ return `<article class="todo-card" data-hold-type="task" data-hold-id="${id}" data-auto-cover="${cover==='auto'}" data-cover="${cover}" data-numbered="${numbered}" ${image?`style="--todo-cover:${image}"`:''}>
   <div>
    <button class="todo-card-name" data-todo-open="${id}">${title}</button>
    <span class="todo-card-duration">${mode==='up'?'正计时':minutes}${task.tag?' · '+escapeHTML(task.tag):''}</span>
@@ -28,6 +28,7 @@ function todoCard(task,progress){
   </div>
   <button class="todo-card-start" data-todo-open="${id}">${active()&&data.timer.taskId===task.id?'继续':'开始'} ${icon('play')}</button>
   <button class="todo-card-edit" data-todo-edit="${id}" aria-label="编辑 ${title}">···</button>
+  <span class="hold-delete-indicator" aria-hidden="true">✓</span>
  </article>`;
 }
 function freeFocusOngoing(){return active()&&data.timer.mode==='up'&&!data.timer.taskId;}
