@@ -263,33 +263,63 @@
    g.lastTime = event.timeStamp;
   }
   preview(g, position);
+  if (g.liftStart !== null) {
+   // Follow the finger on the input event itself, not only on the next
+   // animation frame: fast swipes deliver sparse moves, and waiting for
+   // rAF left the capsule a tab behind the finger.
+   const lag = Math.max(-.21, Math.min(.21, (g.tailPosition - g.position) / 2));
+   g.drawnPosition = g.position + lag;
+   capsule.style.setProperty('--nav-drag-index', g.drawnPosition);
+   liftIcons(g.drawnPosition, g.vertical, g.amount);
+  }
   if (!frame) frame = requestAnimationFrame(renderLens);
  }
 
  nav.addEventListener('pointermove', event => {
   const g = gesture;
   if (!g || event.pointerId !== g.id) return;
-  if (!g.dragging) {
-   const dx = Math.abs(event.clientX - g.x), dy = Math.abs(event.clientY - g.y);
-   if (Math.max(dx, dy) < 7) return;
-   if (g.vertical ? dx > dy : dy > dx) { cancel(); return; }
-   g.dragging = true;
-   nav.setPointerCapture(g.id);
-   nav.classList.add('nav-tracking');
-   lift(g);
+  // WebView coalesces fast touch movement; replay every sample so the
+  // capsule tracks the finger instead of jumping between sparse points.
+  const points = event.getCoalescedEvents ? event.getCoalescedEvents() : [];
+  for (const point of points.length ? points : [event]) {
+   if (gesture !== g) return;
+   if (!g.dragging) {
+    const dx = Math.abs(point.clientX - g.x), dy = Math.abs(point.clientY - g.y);
+    const along = g.vertical ? dy : dx, across = g.vertical ? dx : dy;
+    if (Math.max(along, across) < 7) continue;
+    // A fast swipe often starts diagonal; the first sample can lean across
+    // the bar before the along-bar motion dominates. Wait for a clearer
+    // direction instead of cancelling, but a decisive cross-bar swipe
+    // (scroll intent) still cancels.
+    if (across > along && across < 28) continue;
+    if (across > along * 1.2) { cancel(); return; }
+    g.dragging = true;
+    nav.setPointerCapture(g.id);
+    nav.classList.add('nav-tracking');
+    lift(g);
+   }
+   track(point);
   }
-  track(event);
  });
 
  function inside(event, bounds) {
   return event.clientX >= bounds.left && event.clientX <= bounds.right &&
          event.clientY >= bounds.top && event.clientY <= bounds.bottom;
  }
+ // Overshooting either end of the bar still commits the end tab (track()
+ // clamps the position to it); only leaving across the bar cancels the drag.
+ // Dragging to the far tab naturally carries the finger past the bar's edge,
+ // and cancelling there made the capsule rebound to the starting tab.
+ function outsideAcross(event, g) {
+  const bounds = g.bounds;
+  return g.vertical ? event.clientX < bounds.left || event.clientX > bounds.right
+                    : event.clientY < bounds.top || event.clientY > bounds.bottom;
+ }
 
  window.addEventListener('pointerup', event => {
   const g = gesture;
   if (!g || event.pointerId !== g.id) return;
-  if (!inside(event, g.bounds)) { cancel(); return; }
+  if (outsideAcross(event, g)) { cancel(); return; }
   if (g.dragging || g.liftStart !== null) {
    suppressClick = true;
    if (g.dragging) track(event);

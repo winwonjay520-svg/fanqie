@@ -291,6 +291,34 @@ async function exercise(browser, width, height) {
   assert(frames.some(f=>parseFloat(f.translate)<-1),'drag rebounds past rest');
   await tab.waitForFunction(()=>!window.glassMotion.activeCount);
   assert.equal(await control.evaluate(el=>getComputedStyle(el).translate),'none');
+  // Dragging to an end tab naturally overshoots the bar's edge; releasing
+  // there must commit the end tab instead of rebounding to the start.
+  await tab.evaluate(() => navigate('focus'));
+  const beyondEnd = {...centers[3]};
+  beyondEnd[axis] = (vertical ? rail.y + rail.height : rail.x + rail.width) + 40;
+  await touch('touchStart', centers[0]);
+  await tab.waitForTimeout(300);
+  await touch('touchMove', beyondEnd);
+  await touch('touchEnd');
+  assert.equal(await chosen(), 'stats', 'overshooting the far end commits the last tab');
+  const beyondStart = {...centers[0]};
+  beyondStart[axis] = (vertical ? rail.y : rail.x) - 40;
+  await touch('touchStart', centers[3]);
+  await tab.waitForTimeout(300);
+  await touch('touchMove', beyondStart);
+  await touch('touchEnd');
+  assert.equal(await chosen(), 'focus', 'overshooting the near end commits the first tab');
+  // A fast swipe can start diagonal (first sample leaning across the bar)
+  // and land beyond the far edge in one jump; it must still switch.
+  const diagonal = {...centers[0]};
+  diagonal[axis] += 4;
+  if (vertical) diagonal.x += 9; else diagonal.y -= 9;
+  await touch('touchStart', centers[0]);
+  await touch('touchMove', diagonal);
+  await touch('touchMove', beyondEnd);
+  await touch('touchEnd');
+  assert.equal(await chosen(), 'stats', 'fast diagonal swipe to beyond the far end switches');
+  await tab.waitForFunction(() => !document.querySelector('.nav-releasing'));
   await checkLocalBackdrop(tab,nav,lens,centers,vertical,touch);
   console.log('PASS navigation gestures and local backdrop '+width+' × '+height+(vertical?' side rail':' bottom bar'));
  } finally { await context.close(); }
